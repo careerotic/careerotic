@@ -23,6 +23,7 @@ type CommunityAnalyticsSummary = {
 };
 type SubjectRow = {
   id: string;
+  prompt: string;
   topics: { subjects: { name: string; slug: string } | null } | null;
 };
 
@@ -102,7 +103,7 @@ const getCachedCommunityQuestionSubjects = unstable_cache(
     const admin = createAdminClient();
     const { data, error } = await admin
       .from("questions")
-      .select("id,status,topics(name,subjects(name,slug))")
+      .select("id,prompt,status,topics(name,subjects(name,slug))")
       .eq("status", "published")
       .in("id", questionIds);
     if (error) throw new Error("Community analytics taxonomy query failed.");
@@ -150,16 +151,16 @@ export default async function CommunityAnalytics() {
   const incorrect = summary?.incorrect ?? 0;
   const days = summary?.days ?? [];
   const subjectCounts = new Map<string, { name: string; slug: string; answered: number; correct: number }>();
+  const subjectByQuestion = new Map<string, { name: string; slug: string; prompt: string }>();
 
   try {
     const questionStats = summary?.questionStats ?? [];
     const ids = questionStats.map((item) => item.questionId);
     if (ids.length > 0) {
       const data = await getCachedCommunityQuestionSubjects(ids);
-      const subjectByQuestion = new Map<string, { name: string; slug: string }>();
       for (const item of data as unknown as SubjectRow[]) {
         const subject = item.topics?.subjects;
-        if (subject?.slug && subject.name) subjectByQuestion.set(item.id, subject);
+        if (subject?.slug && subject.name) subjectByQuestion.set(item.id, { ...subject, prompt: item.prompt });
       }
       for (const question of questionStats) {
         const subject = subjectByQuestion.get(question.questionId);
@@ -184,6 +185,27 @@ export default async function CommunityAnalytics() {
     }))
     .sort((a, b) => b.answered - a.answered)
     .slice(0, 5);
+
+  const difficultQuestions = (summary?.questionStats ?? [])
+    .filter((question) => question.answered >= 3)
+    .map((question) => ({
+      ...question,
+      incorrect: question.answered - question.correct,
+      incorrectRate: Math.round(((question.answered - question.correct) / question.answered) * 100),
+    }))
+    .sort((a, b) => b.incorrectRate - a.incorrectRate || b.answered - a.answered)
+    .slice(0, 5)
+    .flatMap((question) => {
+      const subject = subjectByQuestion.get(question.questionId);
+      if (!subject) return [];
+      return [{
+        ...question,
+        prompt: subject.prompt,
+        subjectName: subject.name,
+        subjectSlug: subject.slug,
+      }];
+    });
+
 
   return (
     <section aria-labelledby="community-analytics-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
@@ -230,6 +252,39 @@ export default async function CommunityAnalytics() {
             <div className="h-full rounded-full bg-indigo-600" style={{ width: `${(correct / answered) * 100}%` }} />
           </div>
           <p className="mt-1 text-[10px] text-slate-500">কমিউনিটির সামগ্রিক হার সর্বশেষ ৫০০টি জমা পরীক্ষার উপলভ্য উত্তর থেকে গণনা করা হয়েছে।</p>
+        </div>
+      )}
+
+      {difficultQuestions.length > 0 && (
+        <div className="rounded-md border border-slate-200 p-3">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-rose-700">Community practice insights</p>
+              <h3 className="text-sm font-semibold text-slate-900">যে প্রশ্নগুলোতে বেশি ভুল হচ্ছে</h3>
+              <p className="text-xs leading-4 text-slate-500">প্রতিটি প্রশ্নে অন্তত ৩টি জমা পরীক্ষার উত্তর বিবেচনা করা হয়েছে।</p>
+            </div>
+          </div>
+          <div className="mt-3 space-y-2">
+            {difficultQuestions.map((question, index) => (
+              <article key={question.questionId} className="rounded-md border border-slate-200 p-3">
+                <div className="flex items-start gap-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-xs font-bold text-rose-800">{index + 1}</span>
+                  <div className="min-w-0 flex-1">
+                    <a href={`/subjects/${encodeURIComponent(question.subjectSlug)}`} className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900">{question.subjectName}</a>
+                    <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-5 text-slate-900">{question.prompt}</p>
+                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-xs font-bold text-rose-700">{question.incorrectRate}% ভুল</span>
+                      <span className="text-[11px] text-slate-500">{question.incorrect}টি ভুল / {question.answered}টি উত্তর</span>
+                      <a href={`/search?q=${encodeURIComponent(question.prompt.slice(0, 100))}`} className="text-xs font-semibold text-indigo-700 hover:text-indigo-900">প্রশ্ন খুঁজুন →</a>
+                    </div>
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <div className="h-full rounded-full bg-rose-500" style={{ width: `${question.incorrectRate}%` }} />
+                    </div>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
         </div>
       )}
 
