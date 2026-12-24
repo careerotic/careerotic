@@ -44,7 +44,7 @@ export default function UserManagement({ userId }: { userId?: string }) {
     setLoading(true); setError("");
     try {
       const params = new URLSearchParams({ q: query, status, provider, sort, page: String(page), pageSize: String(pageSize) });
-      const response = await fetch(\`/api/admin/users?\${params.toString()}\`, { cache: "no-store" });
+      const response = await fetch(`/api/admin/users?${params.toString()}`, { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not load users.");
       setUsers(data.users ?? []); setSummary(data.summary); setTotal(data.total ?? 0);
@@ -56,7 +56,7 @@ export default function UserManagement({ userId }: { userId?: string }) {
     if (!userId) return;
     setLoading(true); setError("");
     try {
-      const response = await fetch(\`/api/admin/users?id=\${encodeURIComponent(userId)}\`, { cache: "no-store" });
+      const response = await fetch(`/api/admin/users?id=${encodeURIComponent(userId)}`, { cache: "no-store" });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error ?? "Could not load user.");
       setSelected(data.user); setAttempts(data.attempts ?? []); setActivity(data.activity ?? {});
@@ -90,7 +90,7 @@ export default function UserManagement({ userId }: { userId?: string }) {
 
   function exportCsv() {
     const columns = ["Name", "Email", "Phone", "Date of birth", "Registered", "Last login", "Email verified", "Status", "Provider", "Exam attempts", "Submitted exams"];
-    const quote = (value: unknown) => \`"\${String(value ?? "").replace(/"/g, '""')}"\`;
+    const quote = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
     const lines = [columns, ...users.map((user) => [
       user.user_metadata.full_name, user.email, user.user_metadata.phone_number ?? user.phone, user.user_metadata.date_of_birth,
       user.created_at, user.last_sign_in_at, user.email_confirmed_at ? "Yes" : "No", active(user) ? "Suspended" : "Active",
@@ -107,7 +107,7 @@ export default function UserManagement({ userId }: { userId?: string }) {
     return <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div><Link href="/admin/users" className="text-sm font-semibold text-indigo-700">← All users</Link><h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-950">User profile</h1><p className="mt-1 text-sm text-slate-500">Registration, verification, security and learning activity.</p></div>
-        <span className={\`inline-flex w-fit rounded-full px-3 py-1.5 text-xs font-bold \${active(selected) ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}\`}>{active(selected) ? "Suspended" : "Active"}</span>
+        <span className={`inline-flex w-fit rounded-full px-3 py-1.5 text-xs font-bold ${active(selected) ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{active(selected) ? "Suspended" : "Active"}</span>
       </div>
       {error && <p role="alert" className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {notice && <p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
@@ -150,7 +150,7 @@ export default function UserManagement({ userId }: { userId?: string }) {
       </div>
     </section>
     <section className={card + " overflow-hidden"}>
-      {loading ? <div className="p-8 text-sm text-slate-500">Loading registered users…</div> : !users.length ? <div className="p-12 text-center"><p className="font-semibold text-slate-800">No users found</p><p className="mt-1 text-sm text-slate-500">Try another search or filter.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["User","Contact","Registered","Last login","Exam activity","Status","Details"].map((label) => <th key={label} className="px-4 py-3 font-semibold">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{users.map((user) => <tr key={user.id} className="hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-semibold text-slate-900">{user.user_metadata.full_name || "Name not provided"}</p><p className="mt-1 max-w-[210px] truncate text-xs text-slate-400">{user.id}</p></td><td className="px-4 py-4"><p>{user.email ?? "—"}</p><p className="mt-1 text-xs text-slate-500">{user.user_metadata.phone_number ?? user.phone ?? "No phone"}</p></td><td className="px-4 py-4 text-slate-600">{date(user.created_at)}</td><td className="px-4 py-4 text-slate-600">{date(user.last_sign_in_at)}</td><td className="px-4 py-4"><p>{user.activity?.total_attempts ?? 0} attempts</p><p className="mt-1 text-xs text-slate-500">{user.activity?.submitted_attempts ?? 0} submitted</p></td><td className="px-4 py-4"><div className="flex flex-col items-start gap-1"><span className={\`rounded-full px-2.5 py-1 text-xs font-semibold \${active(user) ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}\`}>{active(user) ? "Suspended" : "Active"}</span><span className="text-xs text-slate-500">{user.email_confirmed_at ? "Email verified" : "Unverified"}</span></div></td><td className="px-4 py-4"><Link href={\`/admin/users/\${user.id}\`} className="font-semibold text-indigo-700 hover:underline">View details →</Link></td></tr>)}</tbody></table></div>}
+      {loading ? <div className="p-8 text-sm text-slate-500">Loading registered users…</div> : !users.length ? <div className="p-12 text-center"><p className="font-semibold text-slate-800">No users found</p><p className="mt-1 text-sm text-slate-500">Try another search or filter.</p></div> : <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead className="border-b bg-slate-50 text-xs uppercase tracking-wide text-slate-500"><tr>{["User","Contact","Registered","Last login","Exam activity","Status","Details"].map((label) => <th key={label} className="px-4 py-3 font-semibold">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{users.map((user) => <tr key={user.id} className="hover:bg-slate-50/70"><td className="px-4 py-4"><p className="font-semibold text-slate-900">{user.user_metadata.full_name || "Name not provided"}</p><p className="mt-1 max-w-[210px] truncate text-xs text-slate-400">{user.id}</p></td><td className="px-4 py-4"><p>{user.email ?? "—"}</p><p className="mt-1 text-xs text-slate-500">{user.user_metadata.phone_number ?? user.phone ?? "No phone"}</p></td><td className="px-4 py-4 text-slate-600">{date(user.created_at)}</td><td className="px-4 py-4 text-slate-600">{date(user.last_sign_in_at)}</td><td className="px-4 py-4"><p>{user.activity?.total_attempts ?? 0} attempts</p><p className="mt-1 text-xs text-slate-500">{user.activity?.submitted_attempts ?? 0} submitted</p></td><td className="px-4 py-4"><div className="flex flex-col items-start gap-1"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${active(user) ? "bg-red-50 text-red-700" : "bg-emerald-50 text-emerald-700"}`}>{active(user) ? "Suspended" : "Active"}</span><span className="text-xs text-slate-500">{user.email_confirmed_at ? "Email verified" : "Unverified"}</span></div></td><td className="px-4 py-4"><Link href={`/admin/users/${user.id}`} className="font-semibold text-indigo-700 hover:underline">View details →</Link></td></tr>)}</tbody></table></div>}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-500"><span>{total} users · Page {page} of {pages}</span><div className="flex gap-2"><button className={outline} disabled={page <= 1 || loading} onClick={() => setPage((value) => Math.max(1, value - 1))}>Previous</button><button className={outline} disabled={page >= pages || loading} onClick={() => setPage((value) => Math.min(pages, value + 1))}>Next</button><button className={outline} disabled={loading} onClick={() => void (userId ? loadDetail() : loadList())}>Refresh</button></div></div>
     </section>
     <p className="text-xs leading-5 text-slate-400">For account security, password hashes, recovery tokens and authentication secrets are never displayed. Administrator accounts cannot be edited or suspended from this page.</p>
