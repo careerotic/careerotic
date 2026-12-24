@@ -470,40 +470,6 @@ export default async function Home() {
         </section>
       )}
 
-      {analytics.difficultQuestions.length > 0 && (
-        <section aria-labelledby="difficult-questions-heading" className="space-y-2">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-rose-700">Community practice insights</p>
-              <h2 id="difficult-questions-heading" className="text-base font-bold tracking-tight text-slate-950">যে প্রশ্নগুলোতে বেশি ভুল হচ্ছে</h2>
-              <p className="text-xs leading-4 text-slate-500">প্রতিটি প্রশ্নে অন্তত ৩টি জমা পরীক্ষার উত্তর বিবেচনা করা হয়েছে।</p>
-            </div>
-            <Link href="/questions" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900">প্রশ্ন অনুশীলন <ArrowIcon /></Link>
-          </div>
-          <div className="space-y-2">
-            {analytics.difficultQuestions.map((question, index) => (
-              <article key={question.questionId} className="rounded-lg border border-slate-200 bg-white p-3">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-xs font-bold text-rose-800">{index + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/subjects/${encodeURIComponent(question.subjectSlug)}`} className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900">{question.subjectName}</Link>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-5 text-slate-900">{question.prompt}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-xs font-bold text-rose-700">{question.incorrectRate}% ভুল</span>
-                      <span className="text-[11px] text-slate-500">{question.incorrect}টি ভুল / {question.answered}টি উত্তর</span>
-                      <Link href={`/search?q=${encodeURIComponent(question.prompt.slice(0, 100))}`} className="text-xs font-semibold text-indigo-700 hover:text-indigo-900">প্রশ্ন খুঁজুন →</Link>
-                    </div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-rose-500" style={{ width: `${question.incorrectRate}%` }} />
-                    </div>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
       <section aria-labelledby="learning-links-heading" className="space-y-2">
         <div>
           <h2 id="learning-links-heading" className="text-base font-bold tracking-tight text-slate-950">প্রস্তুতির সহায়ক লিংক</h2>
