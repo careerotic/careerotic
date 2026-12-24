@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { getCachedHomePublicData } from "@/lib/cache/public-data";
-import { AnimatedStats, CategoryCards, DailyChallenge, HeroIllustration, LearningHabitCard, LearningPathways, Reveal } from "@/app/components/home/homepage-enhancements";
+import { AnimatedStats, CategoryCards, DailyChallenge, HeroIllustration, LearningHabitCard, Reveal } from "@/app/components/home/homepage-enhancements";
 
 const primaryButton =
   "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-indigo-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1";
@@ -106,32 +106,7 @@ async function HomeDataContent() {
 
       <Reveal><LearningHabitCard /></Reveal>
 
-      <Reveal><LearningPathways /></Reveal>
 
-      <Reveal><section aria-labelledby="learning-links-heading" className="space-y-2">
-        <div>
-          <h2 id="learning-links-heading" className="text-base font-bold tracking-tight text-slate-950">প্রস্তুতির সহায়ক লিংক</h2>
-          <p className="text-xs text-slate-500">প্রয়োজনীয় পেজে দ্রুত পৌঁছান</p>
-        </div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          <Link href="/exam-categories" className="group flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 hover:border-indigo-200 hover:bg-indigo-50/40">
-            <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">পরীক্ষার ক্যাটাগরি</span><span className="block text-xs text-slate-500">ক্যাটাগরি অনুযায়ী পরীক্ষা খুঁজুন</span></span>
-            <ArrowIcon />
-          </Link>
-          <Link href="/study-guides" className="group flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 hover:border-indigo-200 hover:bg-indigo-50/40">
-            <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Study guides</span><span className="block text-xs text-slate-500">পড়াশোনার কৌশল ও পুনরালোচনা</span></span>
-            <ArrowIcon />
-          </Link>
-          <Link href="/current-affairs" className="group flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 hover:border-indigo-200 hover:bg-indigo-50/40">
-            <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Current affairs</span><span className="block text-xs text-slate-500">উৎসভিত্তিক সাম্প্রতিক বিষয়</span></span>
-            <ArrowIcon />
-          </Link>
-          <Link href="/help" className="group flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 hover:border-indigo-200 hover:bg-indigo-50/40">
-            <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Help & FAQ</span><span className="block text-xs text-slate-500">ব্যবহার সম্পর্কে সহায়তা</span></span>
-            <ArrowIcon />
-          </Link>
-        </div>
-      </section></Reveal>
     </>
   );
 }
