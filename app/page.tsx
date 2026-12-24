@@ -492,7 +492,7 @@ export default function Home() {
         <div className="max-w-3xl">
           <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">Careerotic · Exam preparation</p>
           <h1 id="home-heading" className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">
-            "প্রস্তুতি হোক প্রশ্নের অনুশীলনে"
+            প্রস্তুতি হোক প্রশ্নের অনুশীলনে
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-5 text-slate-600">
             বিষয়ভিত্তিক প্রশ্ন অনুশীলন করুন, উত্তর ও ব্যাখ্যা বুঝুন, এবং প্রকাশিত পরীক্ষায় নিজের প্রস্তুতি যাচাই করুন।
