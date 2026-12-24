@@ -1,3 +1,4 @@
+import Link from "next/link";
 import CommunityAnalyticsCharts from "@/app/components/home/community-analytics-charts";
 import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/lib/exams/attempt-server";
@@ -270,12 +271,12 @@ export default async function CommunityAnalytics() {
                 <div className="flex items-start gap-3">
                   <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-xs font-bold text-rose-800">{index + 1}</span>
                   <div className="min-w-0 flex-1">
-                    <a href={`/subjects/${encodeURIComponent(question.subjectSlug)}`} className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900">{question.subjectName}</a>
+                    <Link href={`/subjects/${encodeURIComponent(question.subjectSlug)}`} className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900">{question.subjectName}</Link>
                     <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-5 text-slate-900">{question.prompt}</p>
                     <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span className="text-xs font-bold text-rose-700">{question.incorrectRate}% ভুল</span>
                       <span className="text-[11px] text-slate-500">{question.incorrect}টি ভুল / {question.answered}টি উত্তর</span>
-                      <a href={`/search?q=${encodeURIComponent(question.prompt.slice(0, 100))}`} className="text-xs font-semibold text-indigo-700 hover:text-indigo-900">প্রশ্ন খুঁজুন →</a>
+                      <Link href={`/search?q=${encodeURIComponent(question.prompt.slice(0, 100))}`} className="text-xs font-semibold text-indigo-700 hover:text-indigo-900">প্রশ্ন খুঁজুন →</Link>
                     </div>
                     <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
                       <div className="h-full rounded-full bg-rose-500" style={{ width: `${question.incorrectRate}%` }} />
