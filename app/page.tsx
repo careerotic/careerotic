@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import Link from "next/link";
 import { getCachedHomePublicData } from "@/lib/cache/public-data";
-import { AnimatedStats, CategoryCards, DailyChallenge, HeroIllustration, LearningHabitCard, Reveal } from "@/app/components/home/homepage-enhancements";
+import { AnimatedStats, CategoryCards, DailyChallenge, HeroIllustration, LearningHabitCard, LearningPathways, Reveal } from "@/app/components/home/homepage-enhancements";
 
 const primaryButton =
   "inline-flex min-h-9 items-center justify-center gap-1.5 rounded-md bg-indigo-700 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-indigo-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600 focus-visible:ring-offset-1";
@@ -106,6 +106,8 @@ async function HomeDataContent() {
 
       <Reveal><LearningHabitCard /></Reveal>
 
+      <Reveal><LearningPathways /></Reveal>
+
       <Reveal><section aria-labelledby="learning-links-heading" className="space-y-2">
         <div>
           <h2 id="learning-links-heading" className="text-base font-bold tracking-tight text-slate-950">প্রস্তুতির সহায়ক লিংক</h2>
@@ -137,7 +139,7 @@ async function HomeDataContent() {
 export default function Home() {
   return (
     <div className="space-y-4 pb-3">
-      <section aria-labelledby="home-heading" className="relative isolate overflow-hidden rounded-[1.75rem] border border-indigo-100/80 bg-gradient-to-br from-white via-indigo-50/70 to-violet-50/70 p-5 shadow-sm shadow-indigo-100/50 sm:p-7 lg:p-8">
+      <section aria-labelledby="home-heading" className="relative isolate overflow-hidden rounded-[1.75rem] border border-indigo-100/80 bg-[radial-gradient(circle_at_88%_12%,rgba(167,139,250,.28),transparent_28%),radial-gradient(circle_at_8%_88%,rgba(34,211,238,.18),transparent_30%),linear-gradient(135deg,#fff_0%,#eef2ff_48%,#faf5ff_100%)] p-5 shadow-xl shadow-indigo-100/60 sm:p-7 lg:p-8">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-violet-200/35 blur-3xl" />
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/3 h-56 w-56 rounded-full bg-sky-200/35 blur-3xl" />
         <div className="relative grid items-center gap-4 md:grid-cols-[1.1fr_.9fr] md:gap-2">
@@ -153,7 +155,7 @@ export default function Home() {
             </form>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-medium text-slate-500"><span>✓ বিনামূল্যে অনুশীলন</span><span>✓ ব্যাখ্যাসহ প্রশ্ন</span><span>✓ নিজের গতিতে প্রস্তুতি</span></div>
           </div>
-          <div className="relative mx-auto block w-36 md:w-full"><HeroIllustration /></div>
+          <div className="relative mx-auto block w-52 sm:w-60 md:w-full"><HeroIllustration /></div>
         </div>
       </section>
 
