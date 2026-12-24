@@ -328,22 +328,20 @@ async function PersonalAnalyticsSection({ userId }: { userId: string | null }) {
   );
 }
 
-export default async function Home() {
+async function HomeDataContent() {
   const supabase = await createClient();
-  const [{ data: userResult }, publicData] = await Promise.all([
-    supabase.auth.getUser(),
+  const [{ data: claimsResult }, publicData] = await Promise.all([
+    supabase.auth.getClaims(),
     getCachedHomePublicData(),
   ]);
+  const claims = claimsResult?.claims as { sub?: string } | undefined;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const isAuthenticated = Boolean(userId);
   const {
     questionCount, questionCountError, subjectCount, subjectCountError,
     exams, examCount, examError, featuredQuestionRows, featuredQuestionError,
   } = publicData;
 
-  const user = userResult.user;
-  const displayName =
-    (typeof user?.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
-    user?.email?.split("@")[0] ||
-    "";
   const publishedQuestionCount = questionCountError ? null : questionCount;
   const availableSubjectCount = subjectCountError ? null : subjectCount;
   const availableExams = examError ? [] : exams ?? [];
@@ -355,30 +353,7 @@ export default async function Home() {
     .sort((a, b) => a.option_order - b.option_order);
 
   return (
-    <div className="space-y-4 pb-3">
-      <section aria-labelledby="home-heading" className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="max-w-3xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">Careerotic · Exam preparation</p>
-          <h1 id="home-heading" className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">
-            {user ? `Welcome back${displayName ? `, ${displayName}` : ""}.` : "প্রস্তুতি হোক প্রশ্নের অনুশীলনে"}
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-5 text-slate-600">
-            বিষয়ভিত্তিক প্রশ্ন অনুশীলন করুন, উত্তর ও ব্যাখ্যা বুঝুন, এবং প্রকাশিত পরীক্ষায় নিজের প্রস্তুতি যাচাই করুন।
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href="/questions" className={primaryButton}>প্রশ্ন অনুশীলন <ArrowIcon /></Link>
-            <Link href="/exams" className={secondaryButton}>প্রকাশিত পরীক্ষা <ArrowIcon /></Link>
-          </div>
-          <form action="/search" role="search" className="mt-3 flex max-w-2xl gap-2">
-            <label htmlFor="homepage-search" className="sr-only">Search published questions, subjects, or exams</label>
-            <input id="homepage-search" name="q" type="search" maxLength={100}
-              placeholder="প্রশ্ন, বিষয় বা পরীক্ষা খুঁজুন…"
-              className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100" />
-            <button type="submit" className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">খুঁজুন</button>
-          </form>
-        </div>
-      </section>
-
+    <>
       {(publishedQuestionCount !== null || availableSubjectCount !== null || publishedExamCount !== null) && (
         <section aria-label="Careerotic content overview" className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white">
           {publishedQuestionCount !== null && (
@@ -492,7 +467,7 @@ export default async function Home() {
             <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Help & FAQ</span><span className="block text-xs text-slate-500">ব্যবহার সম্পর্কে সহায়তা</span></span>
             <ArrowIcon />
           </Link>
-          {user && (
+          {isAuthenticated && (
             <>
               <Link href="/saved-questions" className="group flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 hover:border-indigo-200 hover:bg-indigo-50/40">
                 <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Saved questions</span><span className="block text-xs text-slate-500">সংরক্ষিত প্রশ্নে ফিরে যান</span></span>
@@ -506,6 +481,40 @@ export default async function Home() {
           )}
         </div>
       </section>
+    </>
+  );
+}
+
+export default function Home() {
+  return (
+    <div className="space-y-4 pb-3">
+      <section aria-labelledby="home-heading" className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="max-w-3xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">Careerotic · Exam preparation</p>
+          <h1 id="home-heading" className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">
+            {user ? `Welcome back${displayName ? `, ${displayName}` : ""}.` : "প্রস্তুতি হোক প্রশ্নের অনুশীলনে"}
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-5 text-slate-600">
+            বিষয়ভিত্তিক প্রশ্ন অনুশীলন করুন, উত্তর ও ব্যাখ্যা বুঝুন, এবং প্রকাশিত পরীক্ষায় নিজের প্রস্তুতি যাচাই করুন।
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href="/questions" className={primaryButton}>প্রশ্ন অনুশীলন <ArrowIcon /></Link>
+            <Link href="/exams" className={secondaryButton}>প্রকাশিত পরীক্ষা <ArrowIcon /></Link>
+          </div>
+          <form action="/search" role="search" className="mt-3 flex max-w-2xl gap-2">
+            <label htmlFor="homepage-search" className="sr-only">Search published questions, subjects, or exams</label>
+            <input id="homepage-search" name="q" type="search" maxLength={100}
+              placeholder="প্রশ্ন, বিষয় বা পরীক্ষা খুঁজুন…"
+              className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100" />
+            <button type="submit" className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">খুঁজুন</button>
+          </form>
+        </div>
+      </section>
+
+
+      <Suspense fallback={<div role="status" aria-label="Loading homepage content" className="min-h-48 animate-pulse rounded-lg border border-slate-200 bg-white" />}>
+        <HomeDataContent />
+      </Suspense>
     </div>
   );
 }
