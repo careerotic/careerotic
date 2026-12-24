@@ -98,17 +98,20 @@ export const getCachedHomePublicData = unstable_cache(
       { count: subjectCount, error: subjectCountError },
       { data: exams, count: examCount, error: examError },
       { data: featuredQuestionRows, error: featuredQuestionError },
+      { data: categories, error: categoriesError },
     ] = await Promise.all([
       supabase.from("questions").select("id", { count: "exact", head: true }).eq("status", "published"),
       supabase.from("subjects").select("id", { count: "exact", head: true }),
       supabase.from("exams").select("id,title,slug,description,duration_minutes,category_id,exam_categories(name)", { count: "exact" }).eq("status", "published").order("start_at", { ascending: true, nullsFirst: false }).limit(3),
       supabase.from("questions").select("id,prompt,language,topics!inner(name,subjects!inner(name)),question_options(id,option_text,option_order)").eq("status", "published").order("created_at", { ascending: false }).limit(1),
+      supabase.from("exam_categories").select("id,name,slug").order("name", { ascending: true }),
     ]);
     return {
       questionCount, questionCountError: Boolean(questionCountError),
       subjectCount, subjectCountError: Boolean(subjectCountError),
       exams: exams ?? [], examCount, examError: Boolean(examError),
       featuredQuestionRows: featuredQuestionRows ?? [], featuredQuestionError: Boolean(featuredQuestionError),
+      categories: categoriesError ? [] : categories ?? [],
     };
   },
   ["home-public-data-v1"],
