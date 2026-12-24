@@ -114,8 +114,8 @@ export const getCachedHomePublicData = unstable_cache(
       categories: categoriesError ? [] : categories ?? [],
     };
   },
-  ["home-public-data-v1"],
-  { revalidate: 60, tags: ["home-public-data", "public-questions", "public-taxonomy", "published-exams"] },
+  ["home-public-data-v2"],
+  { revalidate: 300, tags: ["home-public-data", "public-questions", "public-taxonomy", "published-exams"] },
 );
 
 
