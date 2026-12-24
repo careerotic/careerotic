@@ -102,38 +102,6 @@ async function HomeDataContent() {
         </section></Reveal>
       )}
 
-      {featuredQuestion && (
-        <Reveal><section aria-labelledby="featured-question-heading" className="space-y-3">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h2 id="featured-question-heading" className="text-lg font-extrabold tracking-tight text-slate-950">একটি প্রশ্ন দিয়ে শুরু করুন</h2>
-              <p className="text-xs text-slate-500">প্রশ্নব্যাংক থেকে সাম্প্রতিক প্রকাশিত প্রশ্ন</p>
-            </div>
-            <Link href="/questions" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900">সব প্রশ্ন →</Link>
-          </div>
-          <article className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm">
-            <p className="text-[11px] font-medium text-slate-500">
-              {[featuredQuestion.topics?.subjects?.name, featuredQuestion.topics?.name, featuredQuestion.language].filter(Boolean).join(" · ")}
-            </p>
-            <h3 className="mt-1.5 whitespace-pre-wrap break-words text-sm font-semibold leading-5 text-slate-900">{featuredQuestion.prompt}</h3>
-            {featuredOptions.length > 0 && (
-              <ol className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {featuredOptions.map((option, index) => (
-                  <li key={option.id} className="flex min-w-0 gap-2 rounded-md bg-slate-50 px-2.5 py-2 text-xs leading-4 text-slate-700">
-                    <span className="shrink-0 font-semibold text-slate-400">{String.fromCharCode(65 + index)}.</span>
-                    <span className="min-w-0 whitespace-pre-wrap break-words">{option.option_text}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            <p className="mt-2 text-xs text-slate-500">উত্তর ও ব্যাখ্যা দেখতে প্রশ্নব্যাংকে যান।</p>
-            <Link href="/questions" className="mt-1.5 inline-flex min-h-8 items-center gap-1.5 rounded-md bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-800 hover:bg-indigo-100">
-              প্রশ্ন অনুশীলন করুন <ArrowIcon />
-            </Link>
-          </article>
-        </section></Reveal>
-      )}
-
       {featuredQuestion && <Reveal><DailyChallenge question={{ id: featuredQuestion.id, prompt: featuredQuestion.prompt, language: featuredQuestion.language, subject: featuredQuestion.topics?.subjects?.name, topic: featuredQuestion.topics?.name, options: featuredOptions.map((option) => ({ id: option.id, text: option.option_text, option_order: option.option_order })) }} /></Reveal>}
 
       <Reveal><LearningHabitCard /></Reveal>
@@ -185,7 +153,7 @@ export default function Home() {
             </form>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] font-medium text-slate-500"><span>✓ বিনামূল্যে অনুশীলন</span><span>✓ ব্যাখ্যাসহ প্রশ্ন</span><span>✓ নিজের গতিতে প্রস্তুতি</span></div>
           </div>
-          <div className="relative hidden md:block"><HeroIllustration /></div>
+          <div className="relative mx-auto block w-36 md:w-full"><HeroIllustration /></div>
         </div>
       </section>
 
