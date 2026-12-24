@@ -229,6 +229,76 @@ function recordDailyPractice() {
   } catch { /* Storage can be unavailable in private browsing; the challenge still works. */ }
 }
 
+type LottieAnimationInstance = { destroy: () => void };
+type LottieRuntime = { loadAnimation: (options: { container: Element; renderer: "svg"; loop: boolean; autoplay: boolean; animationData: object }) => LottieAnimationInstance };
+type LottieWindow = Window & { lottie?: LottieRuntime };
+
+const learningSparkAnimation = {
+  v: "5.7.4", fr: 30, ip: 0, op: 60, w: 120, h: 120, nm: "Careerotic learning spark", ddd: 0, assets: [],
+  layers: [{
+    ddd: 0, ind: 1, ty: 4, nm: "Floating learning spark", sr: 1,
+    ks: {
+      o: { a: 0, k: 100 }, r: { a: 0, k: 0 },
+      p: { a: 1, k: [
+        { i: { x: 0.667, y: 1 }, o: { x: 0.333, y: 0 }, t: 0, s: [60, 64, 0], e: [60, 52, 0] },
+        { i: { x: 0.667, y: 1 }, o: { x: 0.333, y: 0 }, t: 30, s: [60, 52, 0], e: [60, 64, 0] },
+        { t: 60, s: [60, 64, 0] },
+      ] },
+      a: { a: 0, k: [0, 0, 0] }, s: { a: 0, k: [100, 100, 100] },
+    },
+    ao: 0,
+    shapes: [{ ty: "gr", it: [
+      { d: 1, ty: "el", s: { a: 0, k: [42, 42] }, p: { a: 0, k: [0, 0] }, nm: "Spark circle" },
+      { ty: "fl", c: { a: 0, k: [0.31, 0.27, 0.9, 1] }, o: { a: 0, k: 100 }, r: 1, nm: "Indigo fill" },
+      { ty: "tr", p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 }, sk: { a: 0, k: 0 }, sa: { a: 0, k: 0 }, nm: "Transform" },
+    ], nm: "Spark" }],
+    ip: 0, op: 60, st: 0, bm: 0,
+  }],
+  markers: [],
+};
+
+export function LazyLottieAnimation() {
+  const container = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    const node = container.current;
+    if (!node) return;
+    let instance: LottieAnimationInstance | null = null;
+    let cancelled = false;
+    const mount = () => {
+      if (cancelled) return;
+      const runtime = (window as LottieWindow).lottie;
+      if (!runtime || !container.current) return;
+      instance = runtime.loadAnimation({ container: container.current, renderer: "svg", loop: true, autoplay: true, animationData: learningSparkAnimation });
+      setReady(true);
+    };
+    const load = () => {
+      const existing = document.querySelector<HTMLScriptElement>("script[data-careerotic-lottie]");
+      if ((window as LottieWindow).lottie) { mount(); return; }
+      if (existing) {
+        existing.addEventListener("load", mount, { once: true });
+        existing.addEventListener("error", () => undefined, { once: true });
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/lottie-web/5.12.2/lottie.min.js";
+      script.async = true;
+      script.dataset.careeroticLottie = "true";
+      script.onload = mount;
+      document.head.appendChild(script);
+    };
+    if (!("IntersectionObserver" in window)) load();
+    else {
+      const observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) { observer.disconnect(); load(); }
+      }, { rootMargin: "160px" });
+      observer.observe(node);
+    }
+    return () => { cancelled = true; instance?.destroy(); };
+  }, []);
+  return <div ref={container} aria-hidden="true" className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-indigo-50 text-indigo-700">{!ready && <svg viewBox="0 0 24 24" className="h-6 w-6 motion-safe:animate-pulse" fill="none"><path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/></svg>}</div>;
+}
+
 export function LearningHabitCard() {
   const [progress, setProgress] = useState<PracticeState | null>(null);
   useEffect(() => {
@@ -249,7 +319,7 @@ export function LearningHabitCard() {
   ];
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-indigo-700">Your learning habit</p><h2 className="mt-1 text-base font-extrabold text-slate-950">শেখার ধারাবাহিকতা</h2><p className="mt-1 text-xs text-slate-500">এই ব্রাউজারে সংরক্ষিত দৈনিক চ্যালেঞ্জের হিসাব</p></div><div className="grid h-11 w-11 place-items-center rounded-2xl bg-amber-50 text-xl">🔥</div></div>
+      <div className="flex items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-indigo-700">Your learning habit</p><h2 className="mt-1 text-base font-extrabold text-slate-950">শেখার ধারাবাহিকতা</h2><p className="mt-1 text-xs text-slate-500">এই ব্রাউজারে সংরক্ষিত দৈনিক চ্যালেঞ্জের হিসাব</p></div><LazyLottieAnimation /></div>
       <div className="mt-4 grid grid-cols-3 gap-2">
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xl font-extrabold tabular-nums text-slate-950">{streak}</p><p className="text-[10px] text-slate-500">বর্তমান streak</p></div>
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xl font-extrabold tabular-nums text-slate-950">{progress?.best ?? 0}</p><p className="text-[10px] text-slate-500">সেরা streak</p></div>
