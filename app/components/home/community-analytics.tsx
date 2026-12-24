@@ -11,6 +11,16 @@ type SnapshotQuestion = {
 
 type AttemptSnapshot = { questions?: SnapshotQuestion[] };
 type CommunityAttempt = { submitted_at: string | null; result_snapshot: unknown };
+type CommunityQuestionStat = { questionId: string; answered: number; correct: number };
+type CommunityAnalyticsSummary = {
+  totalAttempts: number;
+  answered: number;
+  correct: number;
+  incorrect: number;
+  days: DayPoint[];
+  questionStats: CommunityQuestionStat[];
+  recentAttempts: number;
+};
 type SubjectRow = {
   id: string;
   topics: { subjects: { name: string; slug: string } | null } | null;
@@ -18,33 +28,71 @@ type SubjectRow = {
 
 type DayPoint = { key: string; label: string; attempts: number; answered: number; correct: number };
 const getCachedCommunityAttempts = unstable_cache(
-  async () => {
+  async (): Promise<CommunityAnalyticsSummary> => {
     const admin = createAdminClient();
     const [attemptResult, countResult] = await Promise.all([
-      admin
-        .from("exam_attempts")
-        .select("result_snapshot,submitted_at")
-        .eq("status", "submitted")
-        .not("result_snapshot", "is", null)
-        .order("submitted_at", { ascending: false })
-        .limit(500),
-      admin
-        .from("exam_attempts")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "submitted")
+      admin.from("exam_attempts").select("result_snapshot,submitted_at").eq("status", "submitted")
+        .not("result_snapshot", "is", null).order("submitted_at", { ascending: false }).limit(500),
+      admin.from("exam_attempts").select("id", { count: "exact", head: true }).eq("status", "submitted")
         .not("result_snapshot", "is", null),
     ]);
+    if (attemptResult.error || countResult.error) throw new Error("Community analytics query failed.");
 
-    if (attemptResult.error || countResult.error) {
-      throw new Error("Community analytics query failed.");
+    const rows = (attemptResult.data ?? []) as CommunityAttempt[];
+    const today = new Date();
+    const dayKeys: string[] = [];
+    for (let offset = 29; offset >= 0; offset -= 1) {
+      const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - offset));
+      dayKeys.push(date.toISOString().slice(0, 10));
+    }
+    const dayMap = new Map<string, DayPoint>();
+    for (const key of dayKeys) {
+      const date = new Date(`${key}T12:00:00Z`);
+      dayMap.set(key, {
+        key, label: date.toLocaleDateString("bn-BD", { day: "numeric", month: "short", timeZone: "UTC" }),
+        attempts: 0, answered: 0, correct: 0,
+      });
     }
 
+    let answered = 0;
+    let correct = 0;
+    let incorrect = 0;
+    let recentAttempts = 0;
+    const questionCounts = new Map<string, { answered: number; correct: number }>();
+    for (const row of rows) {
+      const dateKey = row.submitted_at ? new Date(row.submitted_at).toISOString().slice(0, 10) : null;
+      const day = dateKey ? dayMap.get(dateKey) : undefined;
+      if (day) day.attempts += 1;
+      if (dateKey && dateKey >= dayKeys[0]) recentAttempts += 1;
+
+      for (const question of getSnapshotQuestions(row.result_snapshot)) {
+        if (!question.question_id || !hasAnswer(question) || typeof question.selected_is_correct !== "boolean") continue;
+        answered += 1;
+        if (question.selected_is_correct) correct += 1;
+        else incorrect += 1;
+        if (day) {
+          day.answered += 1;
+          if (question.selected_is_correct) day.correct += 1;
+        }
+        const current = questionCounts.get(question.question_id) ?? { answered: 0, correct: 0 };
+        current.answered += 1;
+        if (question.selected_is_correct) current.correct += 1;
+        questionCounts.set(question.question_id, current);
+      }
+    }
+
+    // Preserve the existing 1,000-question taxonomy cap; cache only compact aggregates.
+    const questionStats = [...questionCounts.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(0, 1000)
+      .map(([questionId, counts]) => ({ questionId, ...counts }));
+
     return {
-      rows: (attemptResult.data ?? []) as CommunityAttempt[],
-      totalAttempts: countResult.count ?? 0,
+      totalAttempts: countResult.count ?? 0, answered, correct, incorrect,
+      days: [...dayMap.values()], questionStats, recentAttempts,
     };
   },
-  ["community-analytics-attempts-v1"],
+  ["community-analytics-summary-v2"],
   { revalidate: 60, tags: ["community-analytics"] },
 );
 
@@ -80,14 +128,10 @@ function hasAnswer(question: SnapshotQuestion) {
 }
 
 export default async function CommunityAnalytics() {
-  let rows: CommunityAttempt[] = [];
-  let totalAttempts: number | null = null;
+  let summary: CommunityAnalyticsSummary | null = null;
   let unavailable = false;
-
   try {
-    const result = await getCachedCommunityAttempts();
-    rows = result.rows;
-    totalAttempts = result.totalAttempts;
+    summary = await getCachedCommunityAttempts();
   } catch {
     unavailable = true;
   }
@@ -101,80 +145,37 @@ export default async function CommunityAnalytics() {
     );
   }
 
-  const today = new Date();
-  const dayKeys: string[] = [];
-  for (let offset = 29; offset >= 0; offset -= 1) {
-    const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() - offset));
-    dayKeys.push(date.toISOString().slice(0, 10));
-  }
-  const dayMap = new Map<string, DayPoint>();
-  for (const key of dayKeys) {
-    const date = new Date(`${key}T12:00:00Z`);
-    dayMap.set(key, {
-      key,
-      label: date.toLocaleDateString("bn-BD", { day: "numeric", month: "short", timeZone: "UTC" }),
-      attempts: 0,
-      answered: 0,
-      correct: 0,
-    });
-  }
-
-  let answered = 0;
-  let correct = 0;
-  let incorrect = 0;
-  const questionIds = new Set<string>();
+  const answered = summary?.answered ?? 0;
+  const correct = summary?.correct ?? 0;
+  const incorrect = summary?.incorrect ?? 0;
+  const days = summary?.days ?? [];
   const subjectCounts = new Map<string, { name: string; slug: string; answered: number; correct: number }>();
 
-  for (const row of rows) {
-    const dateKey = row.submitted_at ? new Date(row.submitted_at).toISOString().slice(0, 10) : null;
-    const day = dateKey ? dayMap.get(dateKey) : undefined;
-    if (day) day.attempts += 1;
-    for (const question of getSnapshotQuestions(row.result_snapshot)) {
-      if (!question.question_id || !hasAnswer(question) || typeof question.selected_is_correct !== "boolean") continue;
-      answered += 1;
-      if (question.selected_is_correct) correct += 1;
-      else incorrect += 1;
-      if (day) {
-        day.answered += 1;
-        if (question.selected_is_correct) day.correct += 1;
-      }
-      questionIds.add(question.question_id);
-    }
-  }
-
   try {
-    const ids = [...questionIds].slice(0, 1000).sort();
+    const questionStats = summary?.questionStats ?? [];
+    const ids = questionStats.map((item) => item.questionId);
     if (ids.length > 0) {
       const data = await getCachedCommunityQuestionSubjects(ids);
       const subjectByQuestion = new Map<string, { name: string; slug: string }>();
-
       for (const item of data as unknown as SubjectRow[]) {
         const subject = item.topics?.subjects;
         if (subject?.slug && subject.name) subjectByQuestion.set(item.id, subject);
       }
-
-      for (const row of rows) {
-        for (const question of getSnapshotQuestions(row.result_snapshot)) {
-          if (!question.question_id || !hasAnswer(question) || typeof question.selected_is_correct !== "boolean") continue;
-          const subject = subjectByQuestion.get(question.question_id);
-          if (!subject) continue;
-          const current = subjectCounts.get(subject.slug) ?? {
-            name: subject.name,
-            slug: subject.slug,
-            answered: 0,
-            correct: 0,
-          };
-          current.answered += 1;
-          if (question.selected_is_correct) current.correct += 1;
-          subjectCounts.set(subject.slug, current);
-        }
+      for (const question of questionStats) {
+        const subject = subjectByQuestion.get(question.questionId);
+        if (!subject) continue;
+        const current = subjectCounts.get(subject.slug) ?? {
+          name: subject.name, slug: subject.slug, answered: 0, correct: 0,
+        };
+        current.answered += question.answered;
+        current.correct += question.correct;
+        subjectCounts.set(subject.slug, current);
       }
     }
   } catch {
     // Public totals and timelines remain useful if taxonomy lookup is unavailable.
   }
 
-  const days = [...dayMap.values()];
   const subjectBars = [...subjectCounts.values()]
     .filter((subject) => subject.answered >= 3)
     .map((subject) => ({
@@ -183,7 +184,6 @@ export default async function CommunityAnalytics() {
     }))
     .sort((a, b) => b.answered - a.answered)
     .slice(0, 5);
-  const recentAttempts = rows.filter((row) => row.submitted_at && row.submitted_at >= dayKeys[0]).length;
 
   return (
     <section aria-labelledby="community-analytics-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
@@ -199,7 +199,7 @@ export default async function CommunityAnalytics() {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
           <p className="text-[11px] leading-4 text-slate-500">মোট জমা পরীক্ষা</p>
-          <p className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{(totalAttempts ?? 0).toLocaleString("bn-BD")}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{(summary?.totalAttempts ?? 0).toLocaleString("bn-BD")}</p>
         </div>
         <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
           <p className="text-[11px] leading-4 text-slate-500">বিশ্লেষিত উত্তর</p>
@@ -262,7 +262,7 @@ export default async function CommunityAnalytics() {
       )}
 
       <p className="text-[10px] leading-4 text-slate-500">
-        {recentAttempts.toLocaleString("bn-BD")}টি জমা পরীক্ষা গত ৩০ দিনের মধ্যে হয়েছে। পুরোনো রেকর্ড মোট পরীক্ষার সংখ্যায় অন্তর্ভুক্ত, তবে প্রবণতা ও বিষয়ভিত্তিক হিসাব সর্বশেষ ৫০০টি রেকর্ডের ভিত্তিতে।
+        {(summary?.recentAttempts ?? 0).toLocaleString("bn-BD")}টি জমা পরীক্ষা গত ৩০ দিনের মধ্যে হয়েছে। পুরোনো রেকর্ড মোট পরীক্ষার সংখ্যায় অন্তর্ভুক্ত, তবে প্রবণতা ও বিষয়ভিত্তিক হিসাব সর্বশেষ ৫০০টি রেকর্ডের ভিত্তিতে।
       </p>
     </section>
   );
