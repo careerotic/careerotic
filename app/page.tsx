@@ -70,16 +70,6 @@ type SubjectPerformance = {
   accuracy: number;
 };
 
-type DifficultQuestion = {
-  questionId: string;
-  prompt: string;
-  subjectName: string;
-  subjectSlug: string;
-  answered: number;
-  incorrect: number;
-  incorrectRate: number;
-};
-
 type HomeAnalytics = {
   hasIdentity: boolean;
   submittedAttempts: number;
@@ -246,6 +236,7 @@ async function PersonalAnalyticsSection({ userId }: { userId: string | null }) {
   const isAuthenticated = Boolean(userId);
   if (!isAuthenticated && !analytics.hasIdentity) return null;
   return (
+    <>
       {(isAuthenticated || analytics.hasIdentity) && (
         <section aria-labelledby="performance-analytics-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
@@ -333,6 +324,7 @@ async function PersonalAnalyticsSection({ userId }: { userId: string | null }) {
         </section>
       )}
 
+    </>
   );
 }
 
