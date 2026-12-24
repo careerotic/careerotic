@@ -382,7 +382,7 @@ async function HomeDataContent() {
       </Suspense>
 
       <Suspense fallback={<div role="status" aria-label="Loading personal analytics" className="min-h-32 animate-pulse rounded-lg border border-slate-200 bg-white" />}>
-        <PersonalAnalyticsSection userId={user?.id ?? null} />
+        <PersonalAnalyticsSection userId={userId} />
       </Suspense>
       {availableExams.length > 0 && (
         <section aria-labelledby="available-exams-heading" className="space-y-2">
