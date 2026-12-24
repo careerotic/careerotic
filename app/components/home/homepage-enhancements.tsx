@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
 type Stat = { label: string; value: number };
 type Question = {
@@ -55,7 +55,7 @@ export function HeroIllustration() {
   );
 }
 
-export function Reveal({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+export function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const node = ref.current;
@@ -134,7 +134,7 @@ export function CategoryCards({ categories }: { categories: { id: string; name: 
   return (
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
       {categories.map((category, index) => (
-        <Link key={category.id} href={`/exam-categories/${encodeURIComponent(category.slug)}`} className={`group rounded-2xl border border-slate-200/80 bg-gradient-to-br ${palettes[index % palettes.length]} p-3 shadow-sm shadow-slate-200/30 ${motionSafe} hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`}>
+        <Link key={category.id} href={`/exams?category=${encodeURIComponent(category.slug)}`} className={`group rounded-2xl border border-slate-200/80 bg-gradient-to-br ${palettes[index % palettes.length]} p-3 shadow-sm shadow-slate-200/30 ${motionSafe} hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`}>
           <span className="flex items-center justify-between gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/90 text-base font-bold shadow-sm">{["✦","◎","⌘","↗","▤","✚"][index % 6]}</span><span className="text-lg opacity-60 transition-transform group-hover:translate-x-0.5">↗</span></span>
           <span className="mt-3 block text-sm font-bold leading-5 text-slate-900">{category.name}</span>
           <span className="mt-1 block text-[11px] font-medium text-slate-500">পরীক্ষা দেখুন</span>
