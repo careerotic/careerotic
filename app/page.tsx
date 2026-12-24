@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { createAdminClient, GUEST_ID_COOKIE, sha256 } from "@/lib/exams/attempt-server";
@@ -88,7 +89,6 @@ type HomeAnalytics = {
   accuracy: number | null;
   subjectPerformance: SubjectPerformance[];
   recentAttempts: { id: string; title: string; slug: string; submittedAt: string | null; score: number | null }[];
-  difficultQuestions: DifficultQuestion[];
   personalError: boolean;
 };
 
@@ -114,7 +114,6 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
     accuracy: null,
     subjectPerformance: [],
     recentAttempts: [],
-    difficultQuestions: [],
     personalError: false,
   };
 
@@ -125,6 +124,7 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       ? sha256(rawGuestIdentity)
       : null;
     const hasIdentity = Boolean(userId || guestHash);
+    if (!hasIdentity) return { ...empty, hasIdentity: false };
     const admin = createAdminClient();
 
     let personalRows: AnalyticsAttempt[] = [];
@@ -150,14 +150,6 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       }
     }
 
-    const { data: globalRows, error: globalError } = await admin
-      .from("exam_attempts")
-      .select("result_snapshot,submitted_at")
-      .eq("status", "submitted")
-      .not("result_snapshot", "is", null)
-      .order("submitted_at", { ascending: false })
-      .limit(500);
-
     const subjectQuestionIds = new Set<string>();
     let answered = 0;
     let correct = 0;
@@ -178,36 +170,7 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       }
     }
 
-    const globalQuestionCounts = new Map<string, { prompt: string; answered: number; incorrect: number }>();
-    if (!globalError) {
-      for (const attempt of globalRows ?? []) {
-        for (const question of snapshotQuestions(attempt.result_snapshot)) {
-          if (!question.question_id || !question.prompt || !hasSelectedAnswer(question) || typeof question.selected_is_correct !== "boolean") continue;
-          const current = globalQuestionCounts.get(question.question_id) ?? {
-            prompt: question.prompt,
-            answered: 0,
-            incorrect: 0,
-          };
-          current.answered += 1;
-          if (!question.selected_is_correct) current.incorrect += 1;
-          globalQuestionCounts.set(question.question_id, current);
-        }
-      }
-    }
-
-    const difficultCandidates = [...globalQuestionCounts.entries()]
-      .filter(([, value]) => value.answered >= 3)
-      .map(([questionId, value]) => ({
-        questionId,
-        prompt: value.prompt,
-        answered: value.answered,
-        incorrect: value.incorrect,
-        incorrectRate: Math.round((value.incorrect / value.answered) * 100),
-      }))
-      .sort((a, b) => b.incorrectRate - a.incorrectRate || b.answered - a.answered)
-      .slice(0, 5);
-
-    const taxonomyIds = [...new Set([...personalQuestionIds.slice(0, 1000), ...difficultCandidates.map((item) => item.questionId)])];
+    const taxonomyIds = [...new Set(personalQuestionIds.slice(0, 1000))];
     const taxonomyMap = new Map<string, QuestionTaxonomy>();
     if (taxonomyIds.length > 0) {
       const { data: questionRows, error: questionError } = await admin
@@ -262,18 +225,6 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       };
     });
 
-    const difficultQuestions = difficultCandidates.flatMap((item) => {
-      const taxonomy = taxonomyMap.get(item.questionId);
-      const subject = taxonomy?.topics?.subjects;
-      if (!taxonomy || !subject?.name || !subject.slug) return [];
-      return [{
-        ...item,
-        prompt: taxonomy.prompt,
-        subjectName: subject.name,
-        subjectSlug: subject.slug,
-      }];
-    });
-
     return {
       hasIdentity,
       submittedAttempts,
@@ -283,12 +234,106 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       accuracy: answered > 0 ? Math.round((correct / answered) * 100) : null,
       subjectPerformance,
       recentAttempts,
-      difficultQuestions,
       personalError,
     };
   } catch {
     return { ...empty, personalError: true };
   }
+}
+
+async function PersonalAnalyticsSection({ userId }: { userId: string | null }) {
+  const analytics = await getHomeAnalytics(userId);
+  const isAuthenticated = Boolean(userId);
+  if (!isAuthenticated && !analytics.hasIdentity) return null;
+  return (
+      {(isAuthenticated || analytics.hasIdentity) && (
+        <section aria-labelledby="performance-analytics-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-indigo-700">Your learning</p>
+              <h2 id="performance-analytics-heading" className="mt-0.5 text-base font-bold tracking-tight text-slate-950">আপনার পারফরম্যান্স</h2>
+              <p className="mt-0.5 text-xs leading-4 text-slate-500">সর্বশেষ ৩০টি জমা পরীক্ষার ফলাফল থেকে হিসাব করা হয়েছে।</p>
+            </div>
+            {isAuthenticated && <Link href="/my-results" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900">সব ফলাফল <ArrowIcon /></Link>}
+          </div>
+
+          {analytics.personalError ? (
+            <p role="status" className="rounded-md bg-slate-50 p-3 text-xs leading-5 text-slate-600">এই মুহূর্তে অ্যানালিটিক্স লোড করা যাচ্ছে না। পরে আবার চেষ্টা করুন।</p>
+          ) : analytics.submittedAttempts === 0 ? (
+            <div className="rounded-md border border-dashed border-slate-200 bg-slate-50 p-4">
+              <p className="text-sm font-semibold text-slate-900">আপনার প্রথম পরীক্ষা দিয়ে শুরু করুন</p>
+              <p className="mt-1 text-xs leading-5 text-slate-600">পরীক্ষা জমা দেওয়ার পর এখানে সঠিক উত্তরের হার, ভুল উত্তরের সংখ্যা এবং সাম্প্রতিক স্কোর দেখা যাবে।</p>
+              <Link href="/exams" className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-md bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800">পরীক্ষা খুঁজুন <ArrowIcon /></Link>
+            </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[11px] leading-4 text-slate-500">সঠিক উত্তরের হার</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{analytics.accuracy === null ? "—" : `${analytics.accuracy}%`}</p>
+                </div>
+                <div className="rounded-md border border-emerald-100 bg-emerald-50/70 p-3">
+                  <p className="text-[11px] leading-4 text-emerald-800">সঠিক উত্তর</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-900">{analytics.correct.toLocaleString("en-US")}</p>
+                </div>
+                <div className="rounded-md border border-rose-100 bg-rose-50/70 p-3">
+                  <p className="text-[11px] leading-4 text-rose-800">ভুল উত্তর</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-rose-900">{analytics.incorrect.toLocaleString("en-US")}</p>
+                </div>
+                <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
+                  <p className="text-[11px] leading-4 text-slate-500">জমা পরীক্ষা</p>
+                  <p className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{analytics.submittedAttempts.toLocaleString("en-US")}</p>
+                </div>
+              </div>
+
+              {analytics.subjectPerformance.length > 0 && (
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">যে বিষয়গুলোতে আরও অনুশীলন দরকার</h3>
+                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                    {analytics.subjectPerformance.map((subject) => (
+                      <Link key={subject.slug} href={`/subjects/${encodeURIComponent(subject.slug)}`} className="rounded-md border border-slate-200 p-3 hover:border-indigo-200 hover:bg-indigo-50/30">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="min-w-0 truncate text-sm font-semibold text-slate-800">{subject.name}</span>
+                          <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{subject.accuracy}%</span>
+                        </div>
+                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                          <div className="h-full rounded-full bg-indigo-600" style={{ width: `${subject.accuracy}%` }} />
+                        </div>
+                        <p className="mt-1 text-[11px] text-slate-500">{subject.correct} সঠিক · {subject.answered - subject.correct} ভুল · {subject.answered}টি উত্তর</p>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {analytics.recentAttempts.length > 0 && (
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-slate-900">সাম্প্রতিক স্কোর</h3>
+                    {isAuthenticated && <Link href="/my-results" className="text-xs font-semibold text-indigo-700">সব ফলাফল →</Link>}
+                  </div>
+                  <ul className="mt-1 divide-y divide-slate-100">
+                    {analytics.recentAttempts.map((attempt) => (
+                      <li key={attempt.id} className="flex items-center justify-between gap-3 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-xs font-semibold text-slate-800">{attempt.title}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-500">{attempt.submittedAt ? new Date(attempt.submittedAt).toLocaleDateString("bn-BD", { dateStyle: "medium" }) : "তারিখ নেই"}</p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-sm font-bold tabular-nums text-slate-900">{attempt.score === null ? "—" : attempt.score}</span>
+                          {attempt.slug && <Link href={`/exam/${encodeURIComponent(attempt.slug)}`} className="text-xs font-semibold text-indigo-700">পরীক্ষা <ArrowIcon /></Link>}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+      )}
+
+  );
 }
 
 export default async function Home() {
@@ -303,7 +348,6 @@ export default async function Home() {
   } = publicData;
 
   const user = userResult.user;
-  const analytics = await getHomeAnalytics(user?.id ?? null);
   const displayName =
     (typeof user?.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
     user?.email?.split("@")[0] ||
@@ -366,95 +410,13 @@ export default async function Home() {
         </section>
       )}
 
-      <CommunityAnalytics />
+      <Suspense fallback={<div role="status" aria-label="Loading community analytics" className="min-h-40 animate-pulse rounded-lg border border-slate-200 bg-white" />}>
+        <CommunityAnalytics />
+      </Suspense>
 
-      {(user || analytics.hasIdentity) && (
-        <section aria-labelledby="performance-analytics-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
-          <div className="flex flex-wrap items-start justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-indigo-700">Your learning</p>
-              <h2 id="performance-analytics-heading" className="mt-0.5 text-base font-bold tracking-tight text-slate-950">আপনার পারফরম্যান্স</h2>
-              <p className="mt-0.5 text-xs leading-4 text-slate-500">সর্বশেষ ৩০টি জমা পরীক্ষার ফলাফল থেকে হিসাব করা হয়েছে।</p>
-            </div>
-            {user && <Link href="/my-results" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900">সব ফলাফল <ArrowIcon /></Link>}
-          </div>
-
-          {analytics.personalError ? (
-            <p role="status" className="rounded-md bg-slate-50 p-3 text-xs leading-5 text-slate-600">এই মুহূর্তে অ্যানালিটিক্স লোড করা যাচ্ছে না। পরে আবার চেষ্টা করুন।</p>
-          ) : analytics.submittedAttempts === 0 ? (
-            <div className="rounded-md border border-dashed border-slate-200 bg-slate-50 p-4">
-              <p className="text-sm font-semibold text-slate-900">আপনার প্রথম পরীক্ষা দিয়ে শুরু করুন</p>
-              <p className="mt-1 text-xs leading-5 text-slate-600">পরীক্ষা জমা দেওয়ার পর এখানে সঠিক উত্তরের হার, ভুল উত্তরের সংখ্যা এবং সাম্প্রতিক স্কোর দেখা যাবে।</p>
-              <Link href="/exams" className="mt-3 inline-flex min-h-8 items-center gap-1.5 rounded-md bg-indigo-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-800">পরীক্ষা খুঁজুন <ArrowIcon /></Link>
-            </div>
-          ) : (
-            <>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[11px] leading-4 text-slate-500">সঠিক উত্তরের হার</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{analytics.accuracy === null ? "—" : `${analytics.accuracy}%`}</p>
-                </div>
-                <div className="rounded-md border border-emerald-100 bg-emerald-50/70 p-3">
-                  <p className="text-[11px] leading-4 text-emerald-800">সঠিক উত্তর</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums text-emerald-900">{analytics.correct.toLocaleString("en-US")}</p>
-                </div>
-                <div className="rounded-md border border-rose-100 bg-rose-50/70 p-3">
-                  <p className="text-[11px] leading-4 text-rose-800">ভুল উত্তর</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums text-rose-900">{analytics.incorrect.toLocaleString("en-US")}</p>
-                </div>
-                <div className="rounded-md border border-slate-200 bg-slate-50 p-3">
-                  <p className="text-[11px] leading-4 text-slate-500">জমা পরীক্ষা</p>
-                  <p className="mt-1 text-2xl font-bold tabular-nums text-slate-950">{analytics.submittedAttempts.toLocaleString("en-US")}</p>
-                </div>
-              </div>
-
-              {analytics.subjectPerformance.length > 0 && (
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-900">যে বিষয়গুলোতে আরও অনুশীলন দরকার</h3>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2">
-                    {analytics.subjectPerformance.map((subject) => (
-                      <Link key={subject.slug} href={`/subjects/${encodeURIComponent(subject.slug)}`} className="rounded-md border border-slate-200 p-3 hover:border-indigo-200 hover:bg-indigo-50/30">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="min-w-0 truncate text-sm font-semibold text-slate-800">{subject.name}</span>
-                          <span className="shrink-0 text-sm font-bold tabular-nums text-slate-900">{subject.accuracy}%</span>
-                        </div>
-                        <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                          <div className="h-full rounded-full bg-indigo-600" style={{ width: `${subject.accuracy}%` }} />
-                        </div>
-                        <p className="mt-1 text-[11px] text-slate-500">{subject.correct} সঠিক · {subject.answered - subject.correct} ভুল · {subject.answered}টি উত্তর</p>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {analytics.recentAttempts.length > 0 && (
-                <div>
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-slate-900">সাম্প্রতিক স্কোর</h3>
-                    {user && <Link href="/my-results" className="text-xs font-semibold text-indigo-700">সব ফলাফল →</Link>}
-                  </div>
-                  <ul className="mt-1 divide-y divide-slate-100">
-                    {analytics.recentAttempts.map((attempt) => (
-                      <li key={attempt.id} className="flex items-center justify-between gap-3 py-2">
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-semibold text-slate-800">{attempt.title}</p>
-                          <p className="mt-0.5 text-[11px] text-slate-500">{attempt.submittedAt ? new Date(attempt.submittedAt).toLocaleDateString("bn-BD", { dateStyle: "medium" }) : "তারিখ নেই"}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-2">
-                          <span className="text-sm font-bold tabular-nums text-slate-900">{attempt.score === null ? "—" : attempt.score}</span>
-                          {attempt.slug && <Link href={`/exam/${encodeURIComponent(attempt.slug)}`} className="text-xs font-semibold text-indigo-700">পরীক্ষা <ArrowIcon /></Link>}
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      )}
-
+      <Suspense fallback={<div role="status" aria-label="Loading personal analytics" className="min-h-32 animate-pulse rounded-lg border border-slate-200 bg-white" />}>
+        <PersonalAnalyticsSection userId={user?.id ?? null} />
+      </Suspense>
       {availableExams.length > 0 && (
         <section aria-labelledby="available-exams-heading" className="space-y-2">
           <div className="flex items-center justify-between gap-2">
