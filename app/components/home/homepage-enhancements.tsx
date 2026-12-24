@@ -155,6 +155,8 @@ function Counter({ stat, index }: { stat: Stat; index: number }) {
 }
 
 export function CategoryCards({ categories }: { categories: { id: string; name: string; slug: string }[] }) {
+  const [search, setSearch] = useState("");
+  const filteredCategories = categories.filter((category) => category.name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
   const palettes = [
     "from-indigo-50 to-blue-50 text-indigo-700",
     "from-violet-50 to-fuchsia-50 text-violet-700",
@@ -164,14 +166,21 @@ export function CategoryCards({ categories }: { categories: { id: string; name: 
     "from-rose-50 to-pink-50 text-rose-700",
   ];
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
-      {categories.map((category, index) => (
+    <div className="space-y-3">
+      <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 shadow-sm focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-100">
+        <span aria-hidden="true" className="text-slate-400">⌕</span>
+        <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ক্যাটাগরি খুঁজুন…" aria-label="ক্যাটাগরি খুঁজুন" className="h-10 min-w-0 flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" />
+        {search && <button type="button" onClick={() => setSearch("")} className="rounded-md px-2 py-1 text-[10px] font-bold text-indigo-700 hover:bg-indigo-50">মুছুন</button>}
+      </label>
+      {filteredCategories.length > 0 ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+      {filteredCategories.map((category, index) => (
         <Link key={category.id} href={`/exams?category=${encodeURIComponent(category.slug)}`} className={`group rounded-2xl border border-slate-200/80 bg-gradient-to-br ${palettes[index % palettes.length]} p-3 shadow-sm shadow-slate-200/30 ${motionSafe} hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`}>
           <span className="flex items-center justify-between gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/90 text-base font-bold shadow-sm">{["✦","◎","⌘","↗","▤","✚"][index % 6]}</span><span className="text-lg opacity-60 transition-transform group-hover:translate-x-0.5">↗</span></span>
           <span className="mt-3 block text-sm font-bold leading-5 text-slate-900">{category.name}</span>
           <span className="mt-1 block text-[11px] font-medium text-slate-500">পরীক্ষা দেখুন</span>
         </Link>
       ))}
+      </div> : <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-6 text-center text-xs text-slate-500">এই নামে কোনো ক্যাটাগরি পাওয়া যায়নি। অন্য নামে খুঁজুন।</p>}
     </div>
   );
 }
