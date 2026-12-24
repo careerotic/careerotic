@@ -104,7 +104,7 @@ export const getCachedHomePublicData = unstable_cache(
       supabase.from("subjects").select("id", { count: "exact", head: true }),
       supabase.from("exams").select("id,title,slug,description,duration_minutes,category_id,exam_categories(name)", { count: "exact" }).eq("status", "published").order("start_at", { ascending: true, nullsFirst: false }).limit(3),
       supabase.from("questions").select("id,prompt,language,topics!inner(name,subjects!inner(name)),question_options(id,option_text,option_order)").eq("status", "published").order("created_at", { ascending: false }).limit(1),
-      supabase.from("exam_categories").select("id,name,slug").order("name", { ascending: true }),
+      supabase.from("exam_categories").select("id,name,slug,exams!inner(id)").eq("exams.status", "published").order("name", { ascending: true }),
     ]);
     return {
       questionCount, questionCountError: Boolean(questionCountError),
