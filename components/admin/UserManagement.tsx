@@ -25,7 +25,7 @@ export default function UserManagement({ userId }: { userId?: string }) {
   const [summary, setSummary] = useState<Summary>({ total: 0, verified: 0, suspended: 0, active_30d: 0 });
   const [selected, setSelected] = useState<User | null>(null);
   const [attempts, setAttempts] = useState<Attempt[]>([]);
-  const [activity, setActivity] = useState<User["activity"]>({});
+  const [activity, setActivity] = useState<User["activity"]>({ total_attempts: 0, submitted_attempts: 0 });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
