@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { createAdminClient, GUEST_ID_COOKIE, sha256 } from "@/lib/exams/attempt-server";
@@ -69,16 +70,6 @@ type SubjectPerformance = {
   accuracy: number;
 };
 
-type DifficultQuestion = {
-  questionId: string;
-  prompt: string;
-  subjectName: string;
-  subjectSlug: string;
-  answered: number;
-  incorrect: number;
-  incorrectRate: number;
-};
-
 type HomeAnalytics = {
   hasIdentity: boolean;
   submittedAttempts: number;
@@ -88,7 +79,6 @@ type HomeAnalytics = {
   accuracy: number | null;
   subjectPerformance: SubjectPerformance[];
   recentAttempts: { id: string; title: string; slug: string; submittedAt: string | null; score: number | null }[];
-  difficultQuestions: DifficultQuestion[];
   personalError: boolean;
 };
 
@@ -114,7 +104,6 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
     accuracy: null,
     subjectPerformance: [],
     recentAttempts: [],
-    difficultQuestions: [],
     personalError: false,
   };
 
@@ -125,6 +114,7 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       ? sha256(rawGuestIdentity)
       : null;
     const hasIdentity = Boolean(userId || guestHash);
+    if (!hasIdentity) return { ...empty, hasIdentity: false };
     const admin = createAdminClient();
 
     let personalRows: AnalyticsAttempt[] = [];
@@ -150,14 +140,6 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       }
     }
 
-    const { data: globalRows, error: globalError } = await admin
-      .from("exam_attempts")
-      .select("result_snapshot,submitted_at")
-      .eq("status", "submitted")
-      .not("result_snapshot", "is", null)
-      .order("submitted_at", { ascending: false })
-      .limit(500);
-
     const subjectQuestionIds = new Set<string>();
     let answered = 0;
     let correct = 0;
@@ -178,36 +160,7 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       }
     }
 
-    const globalQuestionCounts = new Map<string, { prompt: string; answered: number; incorrect: number }>();
-    if (!globalError) {
-      for (const attempt of globalRows ?? []) {
-        for (const question of snapshotQuestions(attempt.result_snapshot)) {
-          if (!question.question_id || !question.prompt || !hasSelectedAnswer(question) || typeof question.selected_is_correct !== "boolean") continue;
-          const current = globalQuestionCounts.get(question.question_id) ?? {
-            prompt: question.prompt,
-            answered: 0,
-            incorrect: 0,
-          };
-          current.answered += 1;
-          if (!question.selected_is_correct) current.incorrect += 1;
-          globalQuestionCounts.set(question.question_id, current);
-        }
-      }
-    }
-
-    const difficultCandidates = [...globalQuestionCounts.entries()]
-      .filter(([, value]) => value.answered >= 3)
-      .map(([questionId, value]) => ({
-        questionId,
-        prompt: value.prompt,
-        answered: value.answered,
-        incorrect: value.incorrect,
-        incorrectRate: Math.round((value.incorrect / value.answered) * 100),
-      }))
-      .sort((a, b) => b.incorrectRate - a.incorrectRate || b.answered - a.answered)
-      .slice(0, 5);
-
-    const taxonomyIds = [...new Set([...personalQuestionIds.slice(0, 1000), ...difficultCandidates.map((item) => item.questionId)])];
+    const taxonomyIds = [...new Set(personalQuestionIds.slice(0, 1000))];
     const taxonomyMap = new Map<string, QuestionTaxonomy>();
     if (taxonomyIds.length > 0) {
       const { data: questionRows, error: questionError } = await admin
@@ -262,18 +215,6 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       };
     });
 
-    const difficultQuestions = difficultCandidates.flatMap((item) => {
-      const taxonomy = taxonomyMap.get(item.questionId);
-      const subject = taxonomy?.topics?.subjects;
-      if (!taxonomy || !subject?.name || !subject.slug) return [];
-      return [{
-        ...item,
-        prompt: taxonomy.prompt,
-        subjectName: subject.name,
-        subjectSlug: subject.slug,
-      }];
-    });
-
     return {
       hasIdentity,
       submittedAttempts,
@@ -283,7 +224,6 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
       accuracy: answered > 0 ? Math.round((correct / answered) * 100) : null,
       subjectPerformance,
       recentAttempts,
-      difficultQuestions,
       personalError,
     };
   } catch {
@@ -291,84 +231,13 @@ async function getHomeAnalytics(userId: string | null): Promise<HomeAnalytics> {
   }
 }
 
-export default async function Home() {
-  const supabase = await createClient();
-  const [{ data: userResult }, publicData] = await Promise.all([
-    supabase.auth.getUser(),
-    getCachedHomePublicData(),
-  ]);
-  const {
-    questionCount, questionCountError, subjectCount, subjectCountError,
-    exams, examCount, examError, featuredQuestionRows, featuredQuestionError,
-  } = publicData;
-
-  const user = userResult.user;
-  const analytics = await getHomeAnalytics(user?.id ?? null);
-  const displayName =
-    (typeof user?.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim()) ||
-    user?.email?.split("@")[0] ||
-    "";
-  const publishedQuestionCount = questionCountError ? null : questionCount;
-  const availableSubjectCount = subjectCountError ? null : subjectCount;
-  const availableExams = examError ? [] : exams ?? [];
-  const publishedExamCount = examError ? null : examCount;
-  const featuredQuestion = featuredQuestionError
-    ? null
-    : ((featuredQuestionRows ?? [])[0] as unknown as FeaturedQuestion | undefined) ?? null;
-  const featuredOptions = [...(featuredQuestion?.question_options ?? [])]
-    .sort((a, b) => a.option_order - b.option_order);
-
+async function PersonalAnalyticsSection({ userId }: { userId: string | null }) {
+  const analytics = await getHomeAnalytics(userId);
+  const isAuthenticated = Boolean(userId);
+  if (!isAuthenticated && !analytics.hasIdentity) return null;
   return (
-    <div className="space-y-4 pb-3">
-      <section aria-labelledby="home-heading" className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
-        <div className="max-w-3xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">Careerotic · Exam preparation</p>
-          <h1 id="home-heading" className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">
-            {user ? `Welcome back${displayName ? `, ${displayName}` : ""}.` : "প্রস্তুতি হোক প্রশ্নের অনুশীলনে"}
-          </h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-5 text-slate-600">
-            বিষয়ভিত্তিক প্রশ্ন অনুশীলন করুন, উত্তর ও ব্যাখ্যা বুঝুন, এবং প্রকাশিত পরীক্ষায় নিজের প্রস্তুতি যাচাই করুন।
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Link href="/questions" className={primaryButton}>প্রশ্ন অনুশীলন <ArrowIcon /></Link>
-            <Link href="/exams" className={secondaryButton}>প্রকাশিত পরীক্ষা <ArrowIcon /></Link>
-          </div>
-          <form action="/search" role="search" className="mt-3 flex max-w-2xl gap-2">
-            <label htmlFor="homepage-search" className="sr-only">Search published questions, subjects, or exams</label>
-            <input id="homepage-search" name="q" type="search" maxLength={100}
-              placeholder="প্রশ্ন, বিষয় বা পরীক্ষা খুঁজুন…"
-              className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100" />
-            <button type="submit" className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">খুঁজুন</button>
-          </form>
-        </div>
-      </section>
-
-      {(publishedQuestionCount !== null || availableSubjectCount !== null || publishedExamCount !== null) && (
-        <section aria-label="Careerotic content overview" className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white">
-          {publishedQuestionCount !== null && (
-            <div className="min-w-0 px-2 py-3 text-center sm:px-3">
-              <p className="text-lg font-bold tabular-nums text-slate-950 sm:text-xl">{publishedQuestionCount.toLocaleString("en-US")}</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-slate-500 sm:text-xs">প্রকাশিত প্রশ্ন</p>
-            </div>
-          )}
-          {availableSubjectCount !== null && (
-            <div className="min-w-0 px-2 py-3 text-center sm:px-3">
-              <p className="text-lg font-bold tabular-nums text-slate-950 sm:text-xl">{availableSubjectCount.toLocaleString("en-US")}</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-slate-500 sm:text-xs">বিষয়</p>
-            </div>
-          )}
-          {publishedExamCount !== null && (
-            <div className="min-w-0 px-2 py-3 text-center sm:px-3">
-              <p className="text-lg font-bold tabular-nums text-slate-950 sm:text-xl">{publishedExamCount.toLocaleString("en-US")}</p>
-              <p className="mt-0.5 text-[11px] leading-4 text-slate-500 sm:text-xs">প্রকাশিত পরীক্ষা</p>
-            </div>
-          )}
-        </section>
-      )}
-
-      <CommunityAnalytics />
-
-      {(user || analytics.hasIdentity) && (
+    <>
+      {(isAuthenticated || analytics.hasIdentity) && (
         <section aria-labelledby="performance-analytics-heading" className="space-y-3 rounded-lg border border-slate-200 bg-white p-3 sm:p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -376,7 +245,7 @@ export default async function Home() {
               <h2 id="performance-analytics-heading" className="mt-0.5 text-base font-bold tracking-tight text-slate-950">আপনার পারফরম্যান্স</h2>
               <p className="mt-0.5 text-xs leading-4 text-slate-500">সর্বশেষ ৩০টি জমা পরীক্ষার ফলাফল থেকে হিসাব করা হয়েছে।</p>
             </div>
-            {user && <Link href="/my-results" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900">সব ফলাফল <ArrowIcon /></Link>}
+            {isAuthenticated && <Link href="/my-results" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900">সব ফলাফল <ArrowIcon /></Link>}
           </div>
 
           {analytics.personalError ? (
@@ -432,7 +301,7 @@ export default async function Home() {
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <h3 className="text-sm font-semibold text-slate-900">সাম্প্রতিক স্কোর</h3>
-                    {user && <Link href="/my-results" className="text-xs font-semibold text-indigo-700">সব ফলাফল →</Link>}
+                    {isAuthenticated && <Link href="/my-results" className="text-xs font-semibold text-indigo-700">সব ফলাফল →</Link>}
                   </div>
                   <ul className="mt-1 divide-y divide-slate-100">
                     {analytics.recentAttempts.map((attempt) => (
@@ -455,6 +324,66 @@ export default async function Home() {
         </section>
       )}
 
+    </>
+  );
+}
+
+async function HomeDataContent() {
+  const supabase = await createClient();
+  const [{ data: claimsResult }, publicData] = await Promise.all([
+    supabase.auth.getClaims(),
+    getCachedHomePublicData(),
+  ]);
+  const claims = claimsResult?.claims as { sub?: string } | undefined;
+  const userId = typeof claims?.sub === "string" ? claims.sub : null;
+  const isAuthenticated = Boolean(userId);
+  const {
+    questionCount, questionCountError, subjectCount, subjectCountError,
+    exams, examCount, examError, featuredQuestionRows, featuredQuestionError,
+  } = publicData;
+
+  const publishedQuestionCount = questionCountError ? null : questionCount;
+  const availableSubjectCount = subjectCountError ? null : subjectCount;
+  const availableExams = examError ? [] : exams ?? [];
+  const publishedExamCount = examError ? null : examCount;
+  const featuredQuestion = featuredQuestionError
+    ? null
+    : ((featuredQuestionRows ?? [])[0] as unknown as FeaturedQuestion | undefined) ?? null;
+  const featuredOptions = [...(featuredQuestion?.question_options ?? [])]
+    .sort((a, b) => a.option_order - b.option_order);
+
+  return (
+    <>
+      {(publishedQuestionCount !== null || availableSubjectCount !== null || publishedExamCount !== null) && (
+        <section aria-label="Careerotic content overview" className="grid grid-cols-3 divide-x divide-slate-200 rounded-lg border border-slate-200 bg-white">
+          {publishedQuestionCount !== null && (
+            <div className="min-w-0 px-2 py-3 text-center sm:px-3">
+              <p className="text-lg font-bold tabular-nums text-slate-950 sm:text-xl">{publishedQuestionCount.toLocaleString("en-US")}</p>
+              <p className="mt-0.5 text-[11px] leading-4 text-slate-500 sm:text-xs">প্রকাশিত প্রশ্ন</p>
+            </div>
+          )}
+          {availableSubjectCount !== null && (
+            <div className="min-w-0 px-2 py-3 text-center sm:px-3">
+              <p className="text-lg font-bold tabular-nums text-slate-950 sm:text-xl">{availableSubjectCount.toLocaleString("en-US")}</p>
+              <p className="mt-0.5 text-[11px] leading-4 text-slate-500 sm:text-xs">বিষয়</p>
+            </div>
+          )}
+          {publishedExamCount !== null && (
+            <div className="min-w-0 px-2 py-3 text-center sm:px-3">
+              <p className="text-lg font-bold tabular-nums text-slate-950 sm:text-xl">{publishedExamCount.toLocaleString("en-US")}</p>
+              <p className="mt-0.5 text-[11px] leading-4 text-slate-500 sm:text-xs">প্রকাশিত পরীক্ষা</p>
+            </div>
+          )}
+        </section>
+      )}
+
+      <Suspense fallback={<div role="status" aria-label="Loading community analytics" className="min-h-40 animate-pulse rounded-lg border border-slate-200 bg-white" />}>
+        <CommunityAnalytics />
+      </Suspense>
+
+      <Suspense fallback={<div role="status" aria-label="Loading personal analytics" className="min-h-32 animate-pulse rounded-lg border border-slate-200 bg-white" />}>
+        <PersonalAnalyticsSection userId={userId} />
+      </Suspense>
       {availableExams.length > 0 && (
         <section aria-labelledby="available-exams-heading" className="space-y-2">
           <div className="flex items-center justify-between gap-2">
@@ -516,40 +445,6 @@ export default async function Home() {
         </section>
       )}
 
-      {analytics.difficultQuestions.length > 0 && (
-        <section aria-labelledby="difficult-questions-heading" className="space-y-2">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-rose-700">Community practice insights</p>
-              <h2 id="difficult-questions-heading" className="text-base font-bold tracking-tight text-slate-950">যে প্রশ্নগুলোতে বেশি ভুল হচ্ছে</h2>
-              <p className="text-xs leading-4 text-slate-500">প্রতিটি প্রশ্নে অন্তত ৩টি জমা পরীক্ষার উত্তর বিবেচনা করা হয়েছে।</p>
-            </div>
-            <Link href="/questions" className="shrink-0 text-xs font-semibold text-indigo-700 hover:text-indigo-900">প্রশ্ন অনুশীলন <ArrowIcon /></Link>
-          </div>
-          <div className="space-y-2">
-            {analytics.difficultQuestions.map((question, index) => (
-              <article key={question.questionId} className="rounded-lg border border-slate-200 bg-white p-3">
-                <div className="flex items-start gap-3">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-xs font-bold text-rose-800">{index + 1}</span>
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/subjects/${encodeURIComponent(question.subjectSlug)}`} className="text-[11px] font-semibold text-indigo-700 hover:text-indigo-900">{question.subjectName}</Link>
-                    <p className="mt-1 whitespace-pre-wrap break-words text-sm font-medium leading-5 text-slate-900">{question.prompt}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <span className="text-xs font-bold text-rose-700">{question.incorrectRate}% ভুল</span>
-                      <span className="text-[11px] text-slate-500">{question.incorrect}টি ভুল / {question.answered}টি উত্তর</span>
-                      <Link href={`/search?q=${encodeURIComponent(question.prompt.slice(0, 100))}`} className="text-xs font-semibold text-indigo-700 hover:text-indigo-900">প্রশ্ন খুঁজুন →</Link>
-                    </div>
-                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
-                      <div className="h-full rounded-full bg-rose-500" style={{ width: `${question.incorrectRate}%` }} />
-                    </div>
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
       <section aria-labelledby="learning-links-heading" className="space-y-2">
         <div>
           <h2 id="learning-links-heading" className="text-base font-bold tracking-tight text-slate-950">প্রস্তুতির সহায়ক লিংক</h2>
@@ -572,7 +467,7 @@ export default async function Home() {
             <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Help & FAQ</span><span className="block text-xs text-slate-500">ব্যবহার সম্পর্কে সহায়তা</span></span>
             <ArrowIcon />
           </Link>
-          {user && (
+          {isAuthenticated && (
             <>
               <Link href="/saved-questions" className="group flex min-w-0 items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2.5 hover:border-indigo-200 hover:bg-indigo-50/40">
                 <span className="min-w-0"><span className="block text-sm font-semibold text-slate-800">Saved questions</span><span className="block text-xs text-slate-500">সংরক্ষিত প্রশ্নে ফিরে যান</span></span>
@@ -586,6 +481,40 @@ export default async function Home() {
           )}
         </div>
       </section>
+    </>
+  );
+}
+
+export default function Home() {
+  return (
+    <div className="space-y-4 pb-3">
+      <section aria-labelledby="home-heading" className="rounded-lg border border-slate-200 bg-white p-4 sm:p-5">
+        <div className="max-w-3xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-indigo-700">Careerotic · Exam preparation</p>
+          <h1 id="home-heading" className="mt-1.5 text-2xl font-bold leading-tight tracking-tight text-slate-950 sm:text-3xl">
+            প্রস্তুতি হোক প্রশ্নের অনুশীলনে
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-5 text-slate-600">
+            বিষয়ভিত্তিক প্রশ্ন অনুশীলন করুন, উত্তর ও ব্যাখ্যা বুঝুন, এবং প্রকাশিত পরীক্ষায় নিজের প্রস্তুতি যাচাই করুন।
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link href="/questions" className={primaryButton}>প্রশ্ন অনুশীলন <ArrowIcon /></Link>
+            <Link href="/exams" className={secondaryButton}>প্রকাশিত পরীক্ষা <ArrowIcon /></Link>
+          </div>
+          <form action="/search" role="search" className="mt-3 flex max-w-2xl gap-2">
+            <label htmlFor="homepage-search" className="sr-only">Search published questions, subjects, or exams</label>
+            <input id="homepage-search" name="q" type="search" maxLength={100}
+              placeholder="প্রশ্ন, বিষয় বা পরীক্ষা খুঁজুন…"
+              className="h-9 min-w-0 flex-1 rounded-md border border-slate-200 bg-slate-50 px-3 text-sm outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-100" />
+            <button type="submit" className="h-9 rounded-md border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-600">খুঁজুন</button>
+          </form>
+        </div>
+      </section>
+
+
+      <Suspense fallback={<div role="status" aria-label="Loading homepage content" className="min-h-48 animate-pulse rounded-lg border border-slate-200 bg-white" />}>
+        <HomeDataContent />
+      </Suspense>
     </div>
   );
 }
