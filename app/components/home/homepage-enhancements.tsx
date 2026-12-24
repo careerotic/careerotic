@@ -116,7 +116,7 @@ function Counter({ stat, index }: { stat: Stat; index: number }) {
   }, [stat.value]);
   return (
     <div className={`min-w-0 px-2 py-4 text-center sm:px-4 ${index > 0 ? "border-l border-slate-100" : ""}`}>
-      <p ref={ref} className="text-xl font-extrabold tabular-nums tracking-tight text-slate-950 sm:text-2xl">{value.toLocaleString("en-US")}{stat.value >= 1000 ? "+" : ""}</p>
+      <p ref={ref} className="text-xl font-extrabold tabular-nums tracking-tight text-slate-950 sm:text-2xl">{value.toLocaleString("en-US")}</p>
       <p className="mt-1 text-[11px] font-medium text-slate-500 sm:text-xs">{stat.label}</p>
     </div>
   );
@@ -264,6 +264,7 @@ export function LazyLottieAnimation() {
     const node = container.current;
     if (!node) return;
     let instance: LottieAnimationInstance | null = null;
+    let observer: IntersectionObserver | null = null;
     let cancelled = false;
     const mount = () => {
       if (cancelled) return;
@@ -289,12 +290,12 @@ export function LazyLottieAnimation() {
     };
     if (!("IntersectionObserver" in window)) load();
     else {
-      const observer = new IntersectionObserver(([entry]) => {
-        if (entry.isIntersecting) { observer.disconnect(); load(); }
+      observer = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting) { observer?.disconnect(); load(); }
       }, { rootMargin: "160px" });
       observer.observe(node);
     }
-    return () => { cancelled = true; instance?.destroy(); };
+    return () => { cancelled = true; observer?.disconnect(); instance?.destroy(); };
   }, []);
   return <div ref={container} aria-hidden="true" className="relative grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-indigo-50 text-indigo-700">{!ready && <svg viewBox="0 0 24 24" className="h-6 w-6 motion-safe:animate-pulse" fill="none"><path d="m12 2 2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2L12 2Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round"/></svg>}</div>;
 }
