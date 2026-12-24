@@ -59,3 +59,13 @@ button:not(:disabled) { cursor: pointer; }
     transition-duration: 0.01ms !important;
   }
 }
+
+@keyframes float {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50% { transform: translate3d(0, -8px, 0) rotate(2deg); }
+}
+.home-reveal { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .home-reveal { opacity: 0; transform: translateY(12px); transition: opacity 420ms ease, transform 420ms ease; }
+  .home-reveal.is-visible { opacity: 1; transform: translateY(0); }
+}
