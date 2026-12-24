@@ -18,13 +18,35 @@ type DailyAnswer = {
 };
 
 const motionSafe = "motion-safe:transition motion-safe:duration-200";
+const iconPaths: Record<string, ReactNode> = {
+  "book-open": <><path d="M12 7v14"/><path d="M3 18V5a2 2 0 0 1 2-2h3a4 4 0 0 1 4 4 4 4 0 0 1 4-4h3a2 2 0 0 1 2 2v13a1 1 0 0 1-1 1h-4a4 4 0 0 0-4 2 4 4 0 0 0-4-2H4a1 1 0 0 1-1-1Z"/></>,
+  "clipboard-list": <><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4.5V3h6v1.5M9 10h6M9 14h6M9 18h3"/></>,
+  timer: <><circle cx="12" cy="13" r="8.5"/><path d="M12 8v5l3 2M9 2h6M12 2v2"/></>,
+  globe: <><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></>,
+  "arrow-up-right": <><path d="M7 17 17 7M7 7h10v10"/></>,
+  search: <><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></>,
+  x: <><path d="m18 6-12 12M6 6l12 12"/></>,
+  sparkles: <><path d="m12 3 1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3Z"/><path d="m19 14 1.1 2.9L23 18l-2.9 1.1L19 22l-1.1-2.9L15 18l2.9-1.1L19 14Z"/></>,
+  flame: <><path d="M12 22c4.2 0 7-2.8 7-6.8 0-3-1.7-5.4-4.6-8.2.1 2.5-1 3.8-2.2 4.5C12.2 7.4 10 4.5 7 2c.5 4.2-2 6.5-2 11.2C5 18.1 7.8 22 12 22Z"/><path d="M12 22c-2 0-3.3-1.4-3.3-3.4 0-1.5.8-2.7 2.2-4 .1 1.3.6 2 1.3 2.4.4-1.2 1-2 1.8-2.7.5 1.1 1.3 2.3 1.3 4.1 0 2.1-1.3 3.6-3.3 3.6Z"/></>,
+  medal: <><circle cx="12" cy="8" r="5"/><path d="m8.5 12-2 9 5.5-3 5.5 3-2-9"/></>,
+  lock: <><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3M12 14v3"/></>,
+  check: <><path d="m5 12 4 4L19 6"/></>,
+  "arrow-right": <><path d="M5 12h14M13 6l6 6-6 6"/></>,
+  "heart-pulse": <><path d="M20.8 8.6c0 5.2-8.8 11-8.8 11s-8.8-5.8-8.8-11A4.6 4.6 0 0 1 12 6.2a4.6 4.6 0 0 1 8.8 2.4Z"/><path d="M3.5 12h4l2-3 3.1 6 2-3h5"/></>,
+  "graduation-cap": <><path d="m2 10 10-5 10 5-10 5-10-5Z"/><path d="M6 12v5c3.5 3 8.5 3 12 0v-5M22 10v6"/></>,
+  briefcase: <><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V4h8v3M3 12h18M10 12v2h4v-2"/></>,
+};
+function UiIcon({ name, size = 20, className = "" }: { name: string; size?: number; className?: string }) {
+  return <svg aria-hidden="true" focusable="false" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className={className}>{iconPaths[name] ?? iconPaths.sparkles}</svg>;
+}
+
 
 export function LearningPathways() {
   const paths = [
-    { href: "/questions", number: "01", title: "প্রশ্ন অনুশীলন", detail: "বিষয়ভিত্তিক MCQ সমাধান করুন", icon: "✍️", color: "from-cyan-500 to-blue-600" },
-    { href: "/exams", number: "02", title: "মডেল পরীক্ষা", detail: "সময় ধরে নিজের প্রস্তুতি যাচাই", icon: "⏱️", color: "from-violet-500 to-indigo-600" },
-    { href: "/study-guides", number: "03", title: "স্টাডি গাইড", detail: "পরিকল্পনা ও রিভিশন কৌশল", icon: "📚", color: "from-amber-400 to-orange-500" },
-    { href: "/current-affairs", number: "04", title: "সাম্প্রতিক বিষয়", detail: "কারেন্ট অ্যাফেয়ার্স ঝালিয়ে নিন", icon: "🌍", color: "from-emerald-500 to-teal-600" },
+    { href: "/questions", number: "01", title: "প্রশ্ন অনুশীলন", detail: "বিষয়ভিত্তিক MCQ সমাধান করুন", icon: "clipboard-list", color: "from-cyan-500 to-blue-600" },
+    { href: "/exams", number: "02", title: "মডেল পরীক্ষা", detail: "সময় ধরে নিজের প্রস্তুতি যাচাই", icon: "timer", color: "from-violet-500 to-indigo-600" },
+    { href: "/study-guides", number: "03", title: "স্টাডি গাইড", detail: "পরিকল্পনা ও রিভিশন কৌশল", icon: "book-open", color: "from-amber-400 to-orange-500" },
+    { href: "/current-affairs", number: "04", title: "সাম্প্রতিক বিষয়", detail: "কারেন্ট অ্যাফেয়ার্স ঝালিয়ে নিন", icon: "globe", color: "from-emerald-500 to-teal-600" },
   ];
   return (
     <section aria-labelledby="learning-pathways-title" className="relative isolate overflow-hidden rounded-[1.75rem] border border-slate-200/70 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 p-4 text-white shadow-xl shadow-indigo-200/40 sm:p-6">
@@ -38,9 +60,9 @@ export function LearningPathways() {
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {paths.map((path) => (
             <Link key={path.number} href={path.href} className="group rounded-2xl border border-white/10 bg-white/[.07] p-3 backdrop-blur-sm transition duration-200 hover:-translate-y-1 hover:border-white/25 hover:bg-white/[.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
-              <div className="flex items-center justify-between gap-2"><span className={"grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br " + path.color + " text-lg shadow-lg"}>{path.icon}</span><span className="text-[10px] font-bold tracking-widest text-white/35">{path.number}</span></div>
+              <div className="flex items-center justify-between gap-2"><span className={"grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br " + path.color + " text-white shadow-lg"}><UiIcon name={path.icon} size={21} /></span><span className="text-[10px] font-bold tracking-widest text-white/35">{path.number}</span></div>
               <h3 className="mt-3 text-xs font-extrabold text-white sm:text-sm">{path.title}</h3><p className="mt-1 text-[10px] leading-4 text-indigo-100/70">{path.detail}</p>
-              <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold text-cyan-200 transition-transform group-hover:translate-x-1">শুরু করুন <span aria-hidden="true">→</span></span>
+              <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold text-cyan-200 transition-transform group-hover:translate-x-1">শুরু করুন <UiIcon name="arrow-right" size={13} /></span>
             </Link>
           ))}
         </div>
@@ -168,14 +190,14 @@ export function CategoryCards({ categories }: { categories: { id: string; name: 
   return (
     <div className="space-y-3">
       <label className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 shadow-sm focus-within:border-indigo-300 focus-within:ring-2 focus-within:ring-indigo-100">
-        <span aria-hidden="true" className="text-slate-400">⌕</span>
+        <UiIcon name="search" size={17} className="text-slate-400" />
         <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="ক্যাটাগরি খুঁজুন…" aria-label="ক্যাটাগরি খুঁজুন" className="h-10 min-w-0 flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400" />
-        {search && <button type="button" onClick={() => setSearch("")} className="rounded-md px-2 py-1 text-[10px] font-bold text-indigo-700 hover:bg-indigo-50">মুছুন</button>}
+        {search && <button type="button" onClick={() => setSearch("")} aria-label="সার্চ মুছুন" className="grid h-8 w-8 place-items-center rounded-md text-indigo-700 hover:bg-indigo-50"><UiIcon name="x" size={15} /></button>}
       </label>
       {filteredCategories.length > 0 ? <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
       {filteredCategories.map((category, index) => (
         <Link key={category.id} href={`/exams?category=${encodeURIComponent(category.slug)}`} className={`group rounded-2xl border border-slate-200/80 bg-gradient-to-br ${palettes[index % palettes.length]} p-3 shadow-sm shadow-slate-200/30 ${motionSafe} hover:-translate-y-0.5 hover:border-indigo-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500`}>
-          <span className="flex items-center justify-between gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/90 text-base font-bold shadow-sm">{["✦","◎","⌘","↗","▤","✚"][index % 6]}</span><span className="text-lg opacity-60 transition-transform group-hover:translate-x-0.5">↗</span></span>
+          <span className="flex items-center justify-between gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-white/90 text-base font-bold shadow-sm"><UiIcon name={["book-open","clipboard-list","graduation-cap","briefcase","heart-pulse","globe"][index % 6]} size={19} /></span><UiIcon name="arrow-up-right" size={17} className="opacity-60 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></span>
           <span className="mt-3 block text-sm font-bold leading-5 text-slate-900">{category.name}</span>
           <span className="mt-1 block text-[11px] font-medium text-slate-500">পরীক্ষা দেখুন</span>
         </Link>
@@ -235,14 +257,14 @@ export function DailyChallenge({ question }: { question: Question | null }) {
             const correct = revealed && answer?.correct_option?.id === option.id;
             const wrong = revealed && selected === option.id && !correct;
             return <button key={option.id} type="button" disabled={revealed} onClick={() => setSelected(option.id)} className={`flex min-h-11 items-start gap-2 rounded-xl border p-3 text-left text-xs leading-5 ${correct ? "border-emerald-300 bg-emerald-50 text-emerald-900" : wrong ? "border-rose-300 bg-rose-50 text-rose-900" : selected === option.id ? "border-indigo-400 bg-indigo-50 text-indigo-900" : "border-slate-200 bg-white text-slate-700 hover:border-indigo-200"} disabled:cursor-default`}>
-              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-slate-100 text-[10px] font-bold">{String.fromCharCode(65 + index)}</span><span>{option.text}</span>{correct && <span className="ml-auto font-bold">✓</span>}
+              <span className="grid h-5 w-5 shrink-0 place-items-center rounded-md bg-slate-100 text-[10px] font-bold">{String.fromCharCode(65 + index)}</span><span>{option.text}</span>{correct && <UiIcon name="check" size={16} className="ml-auto shrink-0 text-emerald-700" />}
             </button>;
           })}
         </div>
         {error && <p role="alert" className="mt-2 text-xs font-medium text-rose-700">{error}</p>}
         {revealed && answer && <div className={`mt-3 rounded-xl border p-3 ${isCorrect ? "border-emerald-200 bg-emerald-50" : "border-amber-200 bg-amber-50"}`}><p className="text-xs font-bold">{isCorrect ? "সঠিক উত্তর! দারুণ কাজ।" : "চেষ্টা চালিয়ে যান — সঠিক উত্তরটি দেখে নিন।"}</p><p className="mt-1 text-xs leading-5">সঠিক উত্তর: <b>{answer.correct_option?.text}</b></p>{answer.explanation && <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-slate-600">{answer.explanation}</p>}</div>}
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          {!revealed ? <button type="button" disabled={!selected || loading} onClick={checkAnswer} className="inline-flex min-h-10 items-center justify-center rounded-xl bg-indigo-700 px-4 text-xs font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">{loading ? "যাচাই হচ্ছে…" : "উত্তর যাচাই করুন"}</button> : <Link href="/questions" className="inline-flex min-h-10 items-center rounded-xl bg-indigo-700 px-4 text-xs font-bold text-white hover:bg-indigo-800">আরও প্রশ্ন অনুশীলন করুন →</Link>}
+          {!revealed ? <button type="button" disabled={!selected || loading} onClick={checkAnswer} className="inline-flex min-h-10 items-center justify-center rounded-xl bg-indigo-700 px-4 text-xs font-bold text-white hover:bg-indigo-800 disabled:cursor-not-allowed disabled:opacity-50">{loading ? "যাচাই হচ্ছে…" : "উত্তর যাচাই করুন"}</button> : <Link href="/questions" className="inline-flex min-h-10 items-center rounded-xl bg-indigo-700 px-4 text-xs font-bold text-white hover:bg-indigo-800">আরও প্রশ্ন অনুশীলন করুন</Link>}
           <span className="text-[10px] text-slate-500">প্রশ্নব্যাংকের প্রকাশিত প্রশ্ন থেকে</span>
         </div>
       </div>
@@ -355,9 +377,9 @@ export function LearningHabitCard() {
   }, []);
   const streak = progress?.streak ?? 0;
   const badges = [
-    { title: "শুরু", detail: "১ দিন অনুশীলন", unlocked: (progress?.total ?? 0) >= 1, icon: "✦" },
-    { title: "ধারাবাহিক", detail: "৩ দিনের streak", unlocked: streak >= 3, icon: "⚡" },
-    { title: "অধ্যবসায়ী", detail: "৭ দিনের streak", unlocked: streak >= 7, icon: "🏅" },
+    { title: "শুরু", detail: "১ দিন অনুশীলন", unlocked: (progress?.total ?? 0) >= 1, icon: "sparkles" },
+    { title: "ধারাবাহিক", detail: "৩ দিনের streak", unlocked: streak >= 3, icon: "flame" },
+    { title: "অধ্যবসায়ী", detail: "৭ দিনের streak", unlocked: streak >= 7, icon: "medal" },
   ];
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -367,7 +389,7 @@ export function LearningHabitCard() {
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xl font-extrabold tabular-nums text-slate-950">{progress?.best ?? 0}</p><p className="text-[10px] text-slate-500">সেরা streak</p></div>
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xl font-extrabold tabular-nums text-slate-950">{progress?.total ?? 0}</p><p className="text-[10px] text-slate-500">মোট দিন</p></div>
       </div>
-      <div className="mt-4"><p className="text-xs font-bold text-slate-800">আপনার ব্যাজ</p><div className="mt-2 grid grid-cols-3 gap-2">{badges.map((badge) => <div key={badge.title} className={`rounded-xl border p-2 text-center ${badge.unlocked ? "border-amber-200 bg-amber-50" : "border-slate-100 bg-slate-50 opacity-60"}`}><span className="text-lg">{badge.unlocked ? badge.icon : "🔒"}</span><p className="mt-1 text-[10px] font-bold text-slate-800">{badge.title}</p><p className="mt-0.5 text-[9px] leading-3 text-slate-500">{badge.detail}</p></div>)}</div></div>
+      <div className="mt-4"><p className="text-xs font-bold text-slate-800">আপনার ব্যাজ</p><div className="mt-2 grid grid-cols-3 gap-2">{badges.map((badge) => <div key={badge.title} className={`rounded-xl border p-2 text-center ${badge.unlocked ? "border-amber-200 bg-amber-50" : "border-slate-100 bg-slate-50 opacity-60"}`}><span className="inline-grid h-8 w-8 place-items-center rounded-full bg-white/80 text-amber-700"><UiIcon name={badge.unlocked ? badge.icon : "lock"} size={18} /></span><p className="mt-1 text-[10px] font-bold text-slate-800">{badge.title}</p><p className="mt-0.5 text-[9px] leading-3 text-slate-500">{badge.detail}</p></div>)}</div></div>
       <p className="mt-3 text-[10px] leading-4 text-slate-400">নোট: এই streak শুধু এই browser/device-এ দৈনিক চ্যালেঞ্জ সম্পন্ন করার ভিত্তিতে গণনা করা হয়; অ্যাকাউন্টের exam history নয়।</p>
     </section>
   );
