@@ -19,6 +19,38 @@ type DailyAnswer = {
 
 const motionSafe = "motion-safe:transition motion-safe:duration-200";
 
+export function LearningPathways() {
+  const paths = [
+    { href: "/questions", number: "01", title: "প্রশ্ন অনুশীলন", detail: "বিষয়ভিত্তিক MCQ সমাধান করুন", icon: "✍️", color: "from-cyan-500 to-blue-600" },
+    { href: "/exams", number: "02", title: "মডেল পরীক্ষা", detail: "সময় ধরে নিজের প্রস্তুতি যাচাই", icon: "⏱️", color: "from-violet-500 to-indigo-600" },
+    { href: "/study-guides", number: "03", title: "স্টাডি গাইড", detail: "পরিকল্পনা ও রিভিশন কৌশল", icon: "📚", color: "from-amber-400 to-orange-500" },
+    { href: "/current-affairs", number: "04", title: "সাম্প্রতিক বিষয়", detail: "কারেন্ট অ্যাফেয়ার্স ঝালিয়ে নিন", icon: "🌍", color: "from-emerald-500 to-teal-600" },
+  ];
+  return (
+    <section aria-labelledby="learning-pathways-title" className="relative isolate overflow-hidden rounded-[1.75rem] border border-slate-200/70 bg-gradient-to-br from-slate-950 via-indigo-950 to-violet-950 p-4 text-white shadow-xl shadow-indigo-200/40 sm:p-6">
+      <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-fuchsia-500/20 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -bottom-24 left-1/4 h-56 w-56 rounded-full bg-cyan-400/15 blur-3xl" />
+      <div className="relative">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.2em] text-cyan-300">Your learning universe</p><h2 id="learning-pathways-title" className="mt-1 text-xl font-extrabold tracking-tight sm:text-2xl">আজ থেকেই এগিয়ে যান</h2><p className="mt-1 text-xs text-indigo-100/75">আপনার প্রস্তুতির পরবর্তী ধাপ বেছে নিন</p></div>
+          <span className="rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-semibold text-cyan-100">Learn · Practice · Improve</span>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {paths.map((path) => (
+            <Link key={path.number} href={path.href} className="group rounded-2xl border border-white/10 bg-white/[.07] p-3 backdrop-blur-sm transition duration-200 hover:-translate-y-1 hover:border-white/25 hover:bg-white/[.13] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300">
+              <div className="flex items-center justify-between gap-2"><span className={"grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br " + path.color + " text-lg shadow-lg"}>{path.icon}</span><span className="text-[10px] font-bold tracking-widest text-white/35">{path.number}</span></div>
+              <h3 className="mt-3 text-xs font-extrabold text-white sm:text-sm">{path.title}</h3><p className="mt-1 text-[10px] leading-4 text-indigo-100/70">{path.detail}</p>
+              <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold text-cyan-200 transition-transform group-hover:translate-x-1">শুরু করুন <span aria-hidden="true">→</span></span>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+
+
 export function HeroIllustration() {
   return (
     <div aria-hidden="true" className="relative mx-auto aspect-square w-full max-w-[340px] select-none">
