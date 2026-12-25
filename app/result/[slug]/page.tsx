@@ -32,16 +32,47 @@ export default async function ExamResultPage({ params }: Props) {
   let result: Result | null = null;
   let errorMessage = "";
 
-  if (attemptId && token) {
-    const supabase = await createClient();
-    const admin = createAdminClient();
-    const [{ data: exam }, { data: attempt }] = await Promise.all([
-      supabase.from("exams").select("id").eq("slug", slug).eq("status", "published").maybeSingle(),
-      admin.from("exam_attempts").select("id,exam_id,status,attempt_token_hash").eq("id", attemptId).maybeSingle(),
-    ]);
+  const supabase = await createClient();
+  const admin = createAdminClient();
+  const [{ data: exam }, { data: authData }] = await Promise.all([
+    supabase.from("exams").select("id").eq("slug", slug).eq("status", "published").maybeSingle(),
+    supabase.auth.getUser(),
+  ]);
+
+  if (!exam) {
+    errorMessage = "No result for this exam was found.";
+  } else if (authData.user) {
+    // Authenticated owners can recover their own submitted result on a new
+    // hostname without relying on a hostname-scoped browser token cookie.
+    const { data: ownedAttempt, error: ownedAttemptError } = await admin
+      .from("exam_attempts")
+      .select("id")
+      .eq("exam_id", exam.id)
+      .eq("user_id", authData.user.id)
+      .eq("status", "submitted")
+      .maybeSingle();
+
+    if (ownedAttemptError) {
+      errorMessage = "Your result could not be loaded. Please refresh and try again.";
+    } else if (!ownedAttempt) {
+      errorMessage = "No submitted attempt was found for your account.";
+    } else {
+      const response = await supabase.rpc("get_attempt_result", {
+        p_attempt_id: ownedAttempt.id,
+        p_attempt_token: null,
+      });
+      if (response.error) errorMessage = "Your result could not be loaded. Please refresh and try again.";
+      else if (response.data && typeof response.data === "object") result = response.data as Result;
+    }
+  } else if (attemptId && token) {
+    const { data: attempt } = await admin
+      .from("exam_attempts")
+      .select("id,exam_id,status,attempt_token_hash")
+      .eq("id", attemptId)
+      .maybeSingle();
     const tokenHash = createHash("sha256").update(token).digest("hex");
 
-    if (!exam || !attempt || attempt.exam_id !== exam.id) {
+    if (!attempt || attempt.exam_id !== exam.id) {
       errorMessage = "No result for this exam was found in this browser.";
     } else if (attempt.status !== "submitted") {
       errorMessage = "This attempt has not been submitted, so its result is not available yet.";
@@ -56,7 +87,7 @@ export default async function ExamResultPage({ params }: Props) {
       else if (response.data && typeof response.data === "object") result = response.data as Result;
     }
   } else {
-    errorMessage = "No submitted attempt was found in this browser. Open the result on the same browser where you took the exam.";
+    errorMessage = "No submitted attempt was found in this browser. Sign in to restore an account-based result.";
   }
 
   const questions = Array.isArray(result?.questions) ? result.questions : [];
