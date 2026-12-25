@@ -57,7 +57,7 @@ export default async function ExamResultPage({ params }: Props) {
     } else if (ownedAttempt) {
       const response = await supabase.rpc("get_attempt_result", {
         p_attempt_id: ownedAttempt.id,
-        p_attempt_token: null,
+        p_attempt_token: "",
       });
       if (response.error) errorMessage = "Your result could not be loaded. Please refresh and try again.";
       else if (response.data && typeof response.data === "object") result = response.data as Result;
