@@ -86,6 +86,13 @@ export async function POST(_request: Request, { params }: Context) {
     if (priorResult.error) throw priorResult.error;
 
     const prior = priorResult.data;
+    const priorDeadlinePassed = Boolean(
+      prior &&
+      prior.status === "in_progress" &&
+      prior.expires_at &&
+      Date.now() >= new Date(prior.expires_at).getTime()
+    );
+    const priorIsExpired = Boolean(prior && (prior.status === "expired" || priorDeadlinePassed));
     const staleIncompleteGuest = Boolean(
       prior &&
       !participant.userId &&
@@ -93,7 +100,10 @@ export async function POST(_request: Request, { params }: Context) {
       Date.now() - new Date(prior.last_activity_at).getTime() >= INACTIVE_GUEST_RETENTION_MS
     );
 
-    if (prior && !staleIncompleteGuest) {
+    // Expired attempts are immutable history, not blockers for a fresh attempt.
+    // Keep submitted and still-active attempts resumable, but let participants
+    // start again after their previous attempt has reached its deadline.
+    if (prior && !staleIncompleteGuest && !priorIsExpired) {
       const savedToken = tokenForAttempt(participant.store, prior.id);
       if (prior.status === "submitted") {
         if (savedToken && sha256(savedToken) === prior.attempt_token_hash) {
