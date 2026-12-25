@@ -263,18 +263,12 @@ export default function ExamAttemptPage() {
                 <h1 className="mt-1 truncate text-sm font-bold sm:text-base">{exam.title || "Exam controls"}</h1>
                 <p className="mt-0.5 text-[10px] text-indigo-100">{exam.correctMarks ?? "—"} marks correct <span className="px-1 opacity-60">·</span> {exam.negativeMarks ?? "—"} negative</p>
               </div>
-              <div className="flex shrink-0 items-center gap-2">
-                <div className={"rounded-xl border px-2.5 py-1.5 text-right " + (expired ? "border-red-200/40 bg-red-950/20" : isLowTime ? "border-amber-200/50 bg-amber-300/20" : "border-white/20 bg-white/10")}>
-                  <div className="text-[8px] font-bold uppercase tracking-wider text-white/75">Time left</div>
-                  <div className="font-mono text-lg font-extrabold tabular-nums leading-5">{clock}</div>
-                </div>
-                <button type="button" onClick={() => setIsInfoOpen(false)} aria-label="Close exam controls" className="grid h-8 w-8 place-items-center rounded-full border border-white/25 bg-white/10 text-lg leading-none text-white hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">×</button>
-              </div>
+
             </div>
           </div>
 
           <div className="space-y-3 p-3 sm:p-4">
-            <section aria-label="Exam progress" className="grid grid-cols-4 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 py-2">
+            <section aria-label="Exam progress and timer" className="grid grid-cols-5 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 py-2">
               <div className="px-1 text-center">
                 <p className="text-[9px] font-medium text-slate-500">Total</p>
                 <p className="mt-0.5 text-sm font-extrabold tabular-nums text-slate-900">{questions.length}</p>
@@ -290,6 +284,10 @@ export default function ExamAttemptPage() {
               <div className="px-1 text-center">
                 <p className="text-[9px] font-medium text-slate-500">Save</p>
                 <p className={"mt-0.5 truncate text-[10px] font-bold " + (failedCount > 0 ? "text-red-700" : pendingCount > 0 ? "text-amber-700" : "text-emerald-700")}>{failedCount > 0 ? failedCount + " failed" : pendingCount > 0 ? "Saving…" : "Saved"}</p>
+              </div>
+              <div className="px-1 text-center">
+                <p className="text-[9px] font-medium text-slate-500">Time left</p>
+                <p className={"mt-0.5 font-mono text-xs font-extrabold tabular-nums " + (expired ? "text-red-700" : isLowTime ? "text-amber-700" : "text-indigo-700")}>{clock}</p>
               </div>
             </section>
 
@@ -343,9 +341,11 @@ export default function ExamAttemptPage() {
         aria-label={isInfoOpen ? "Close exam controls" : "Open exam controls"}
         aria-expanded={isInfoOpen}
         aria-controls="exam-information-card"
-        className={"fixed bottom-4 right-4 z-50 grid h-14 min-w-[5.25rem] place-items-center rounded-2xl border border-white/25 px-3 shadow-[0_8px_30px_-8px_rgba(30,41,59,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300 sm:bottom-5 sm:right-5 " + (expired ? "bg-gradient-to-br from-red-600 to-rose-700 text-white" : isLowTime ? "bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950" : "bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 text-white")}
+        className={"fixed bottom-4 right-4 z-50 grid h-14 w-14 min-w-0 place-items-center rounded-full border border-white/25 p-0 shadow-[0_8px_30px_-8px_rgba(30,41,59,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300 sm:bottom-5 sm:right-5 " + (isInfoOpen ? "bg-slate-900 text-white" : expired ? "bg-gradient-to-br from-red-600 to-rose-700 text-white" : isLowTime ? "bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950" : "bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 text-white")}
       >
-        <span className="font-mono text-lg font-extrabold tabular-nums tracking-tight drop-shadow-sm" aria-live="off">{clock}</span>
+        {isInfoOpen
+          ? <span className="text-2xl font-light leading-none" aria-hidden="true">×</span>
+          : <span className="font-mono text-[11px] font-extrabold tabular-nums tracking-tight" aria-live="off">{clock}</span>}
       </button>
 
       {expired && <section role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><h2 className="font-semibold">This attempt has reached its deadline</h2><p className="mt-1">The frozen database does not allow an expired attempt to be submitted as a result. Your saved answers remain subject to the existing expiry and cleanup rules.</p><Link href={"/exam/" + encodeURIComponent(params.slug)} className="mt-2 inline-block font-semibold underline">Return to exam details</Link></section>}
