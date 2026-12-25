@@ -190,25 +190,86 @@ export default function ExamAttemptPage() {
   if (!questions.length) return <main className="mx-auto max-w-3xl px-3 py-6 sm:px-5"><p>No questions were returned for this attempt.</p><Link className="mt-3 inline-block underline" href={"/exam/" + encodeURIComponent(params.slug)}>Return to exam details</Link></main>;
 
   const clock = remaining === null ? "—:—" : String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
+  const totalDurationSeconds = Math.max(0, Number(exam.durationMinutes ?? 0) * 60);
+  const timeProgress = totalDurationSeconds > 0 && remaining !== null
+    ? Math.min(100, Math.max(0, (remaining / totalDurationSeconds) * 100))
+    : null;
+  const isLowTime = remaining !== null && remaining <= 300;
+  const saveStatusLabel = failedCount > 0
+    ? failedCount + " answer" + (failedCount === 1 ? "" : "s") + " not saved"
+    : pendingCount > 0
+      ? pendingCount + " answer" + (pendingCount === 1 ? "" : "s") + " saving"
+      : "Answers saved";
   return (
     <main className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-2 pb-4 pt-2 sm:px-4 sm:pb-5 sm:pt-4">
-      <header className="sticky top-14 z-30 mb-3 min-w-0 border-b border-slate-200 bg-white/95 px-1 py-2 shadow-sm backdrop-blur sm:px-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">{expired ? "Exam time ended" : "Exam in progress"}</p>
-            <h1 className="break-words text-sm font-bold leading-5 text-slate-950 sm:text-base sm:leading-6">{exam.title || "Exam attempt"} <span className="font-normal text-slate-500">· {questions.length} questions</span></h1>
+      <header className="sticky top-14 z-30 mb-3 min-w-0 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md shadow-slate-900/5 backdrop-blur sm:p-4">
+        <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="min-w-0 flex-1">
+            <div className="mb-1.5 flex flex-wrap items-center gap-2">
+              <span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold " + (expired ? "bg-red-100 text-red-800" : "bg-emerald-50 text-emerald-800")}>
+                <span className={"h-1.5 w-1.5 rounded-full " + (expired ? "bg-red-600" : "animate-pulse bg-emerald-600")} />
+                {expired ? "Exam time ended" : "Exam in progress"}
+              </span>
+              <span className="text-[11px] font-medium text-slate-500">{questions.length} questions</span>
+            </div>
+            <h1 className="break-words text-base font-bold leading-6 text-slate-950 sm:text-lg">{exam.title || "Exam attempt"}</h1>
             {exam.description && <p className="mt-1 max-w-3xl break-words text-xs leading-5 text-slate-600">{exam.description}</p>}
-            <p className="mt-1 text-xs text-slate-600">
-              Correct: {exam.correctMarks ?? "—"} marks · Negative: {exam.negativeMarks ?? "—"} marks
+            <p className="mt-2 text-xs font-medium text-slate-600">
+              Correct: <span className="text-slate-900">{exam.correctMarks ?? "—"}</span> marks
+              <span className="mx-2 text-slate-300">|</span>
+              Negative: <span className="text-slate-900">{exam.negativeMarks ?? "—"}</span> marks
             </p>
           </div>
-          <div className={"rounded-md px-3 py-1.5 font-mono text-base font-bold tabular-nums " + (remaining !== null && remaining < 60 ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-900")} aria-label={"Time remaining " + clock}>⏱ {clock}</div>
-        </div>
-        <div className="mt-2 flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount}>
-            <div className="h-full rounded-full bg-indigo-600 transition-[width]" style={{ width: ((answeredCount / questions.length) * 100) + "%" }} />
+
+          <div className={"flex shrink-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 sm:min-w-[174px] sm:flex-col sm:items-stretch sm:gap-1.5 " + (expired ? "border-red-200 bg-red-50" : isLowTime ? "border-amber-300 bg-amber-50" : "border-indigo-100 bg-indigo-50")}>
+            <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Time remaining</div>
+            <div className={"font-mono text-2xl font-bold tabular-nums tracking-tight " + (expired ? "text-red-700" : isLowTime ? "text-amber-800" : "text-indigo-950")} aria-label={"Time remaining " + clock} aria-live={isLowTime ? "assertive" : "off"}>
+              {clock}
+            </div>
+            <div className="text-[10px] text-slate-500">{isLowTime && !expired ? "5 minutes or less" : "Keep an eye on the clock"}</div>
           </div>
-          <p className="shrink-0 text-xs font-medium tabular-nums text-slate-600">{answeredCount}/{questions.length} answered</p>
+        </div>
+
+        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+            <p className="text-[10px] font-medium text-slate-500">Answered</p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">{answeredCount}<span className="font-medium text-slate-400"> / {questions.length}</span></p>
+          </div>
+          <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+            <p className="text-[10px] font-medium text-slate-500">Remaining questions</p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">{unansweredCount}</p>
+          </div>
+          <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+            <p className="text-[10px] font-medium text-slate-500">Save status</p>
+            <p className={"mt-0.5 truncate text-xs font-bold " + (failedCount > 0 ? "text-red-700" : pendingCount > 0 ? "text-amber-700" : "text-emerald-700")}>{saveStatusLabel}</p>
+          </div>
+          <div className="rounded-lg bg-slate-50 px-2.5 py-2">
+            <p className="text-[10px] font-medium text-slate-500">Completion</p>
+            <p className="mt-0.5 text-sm font-bold tabular-nums text-slate-900">{Math.round((answeredCount / questions.length) * 100)}%</p>
+          </div>
+        </div>
+
+        <div className="mt-3 space-y-2">
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold text-slate-600">
+              <span>Question progress</span>
+              <span>{answeredCount} of {questions.length} answered</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount}>
+              <div className="h-full rounded-full bg-indigo-600 transition-[width] duration-300" style={{ width: ((answeredCount / questions.length) * 100) + "%" }} />
+            </div>
+          </div>
+          {timeProgress !== null && (
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2 text-[10px] font-semibold text-slate-600">
+                <span>Time left</span>
+                <span>{Math.round(timeProgress)}%</span>
+              </div>
+              <div className="h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Time remaining" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(timeProgress)}>
+                <div className={"h-full rounded-full transition-[width] duration-500 " + (isLowTime ? "bg-amber-500" : "bg-sky-500")} style={{ width: timeProgress + "%" }} />
+              </div>
+            </div>
+          )}
         </div>
       </header>
 
