@@ -199,7 +199,7 @@ export default function ExamAttemptPage() {
     ? failedCount + " answer" + (failedCount === 1 ? "" : "s") + " not saved"
     : pendingCount > 0
       ? pendingCount + " answer" + (pendingCount === 1 ? "" : "s") + " saving"
-      : "Answers saved";
+      : answeredCount > 0 ? "All changes saved" : "No unsaved changes";
   return (
     <main className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-2 pb-4 pt-2 sm:px-4 sm:pb-5 sm:pt-4">
       <header className="sticky top-14 z-30 mb-3 min-w-0 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md shadow-slate-900/5 backdrop-blur sm:p-4">
@@ -223,7 +223,7 @@ export default function ExamAttemptPage() {
 
           <div className={"flex shrink-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 sm:min-w-[174px] sm:flex-col sm:items-stretch sm:gap-1.5 " + (expired ? "border-red-200 bg-red-50" : isLowTime ? "border-amber-300 bg-amber-50" : "border-indigo-100 bg-indigo-50")}>
             <div className="text-[10px] font-bold uppercase tracking-wider text-slate-600">Time remaining</div>
-            <div className={"font-mono text-2xl font-bold tabular-nums tracking-tight " + (expired ? "text-red-700" : isLowTime ? "text-amber-800" : "text-indigo-950")} aria-label={"Time remaining " + clock} aria-live={isLowTime ? "assertive" : "off"}>
+            <div className={"font-mono text-2xl font-bold tabular-nums tracking-tight " + (expired ? "text-red-700" : isLowTime ? "text-amber-800" : "text-indigo-950")} aria-label={"Time remaining " + clock} aria-live="off">
               {clock}
             </div>
             <div className="text-[10px] text-slate-500">{isLowTime && !expired ? "5 minutes or less" : "Keep an eye on the clock"}</div>
