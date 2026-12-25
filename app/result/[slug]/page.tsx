@@ -54,15 +54,37 @@ export default async function ExamResultPage({ params }: Props) {
 
     if (ownedAttemptError) {
       errorMessage = "Your result could not be loaded. Please refresh and try again.";
-    } else if (!ownedAttempt) {
-      errorMessage = "No submitted attempt was found for your account.";
-    } else {
+    } else if (ownedAttempt) {
       const response = await supabase.rpc("get_attempt_result", {
         p_attempt_id: ownedAttempt.id,
         p_attempt_token: null,
       });
       if (response.error) errorMessage = "Your result could not be loaded. Please refresh and try again.";
       else if (response.data && typeof response.data === "object") result = response.data as Result;
+    } else if (attemptId && token) {
+      // Preserve guest-result access when a guest attempt was started before sign-in.
+      const { data: guestAttempt } = await admin
+        .from("exam_attempts")
+        .select("id,exam_id,status,attempt_token_hash,user_id")
+        .eq("id", attemptId)
+        .maybeSingle();
+      const tokenHash = createHash("sha256").update(token).digest("hex");
+      if (!guestAttempt || guestAttempt.user_id || guestAttempt.exam_id !== exam.id) {
+        errorMessage = "No result for this exam was found in this browser.";
+      } else if (guestAttempt.status !== "submitted") {
+        errorMessage = "This attempt has not been submitted, so its result is not available yet.";
+      } else if (guestAttempt.attempt_token_hash !== tokenHash) {
+        errorMessage = "This browser is not authorized to view this result.";
+      } else {
+        const response = await supabase.rpc("get_attempt_result", {
+          p_attempt_id: attemptId,
+          p_attempt_token: token,
+        });
+        if (response.error) errorMessage = "Your result could not be loaded. Please refresh and try again.";
+        else if (response.data && typeof response.data === "object") result = response.data as Result;
+      }
+    } else {
+      errorMessage = "No submitted attempt was found for your account or this browser.";
     }
   } else if (attemptId && token) {
     const { data: attempt } = await admin
