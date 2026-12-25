@@ -291,44 +291,49 @@ export default function ExamAttemptPage() {
               </div>
             </section>
 
-            <section aria-label="Question navigator">
+            <section aria-label="Question navigator" className="rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3">
               <div className="mb-2 flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <h2 className="text-xs font-extrabold text-slate-900">Question Navigator</h2>
-                  <p className="text-[10px] text-slate-500">Current: {activeQuestionIndex + 1} / {questions.length}</p>
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="text-[11px] font-extrabold text-slate-900">Questions</h2>
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[9px] font-bold tabular-nums text-indigo-700">{activeQuestionIndex + 1} / {questions.length}</span>
+                  <span className="text-[9px] text-slate-400">{completionPercent}% done</span>
                 </div>
-                <button type="button" onClick={goToNextUnanswered} disabled={unansweredCount === 0} className="shrink-0 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[10px] font-bold text-white shadow-sm hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300">Next unanswered <span aria-hidden="true">→</span></button>
+                <button type="button" onClick={goToNextUnanswered} disabled={unansweredCount === 0} className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-100 bg-indigo-50 px-2 py-1 text-[9px] font-bold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-400" aria-label="Go to next unanswered question">
+                  Next <span aria-hidden="true">→</span>
+                </button>
               </div>
-              <div className="mb-2 flex gap-1" role="group" aria-label="Filter questions">
-                {(["all", "unanswered", "answered"] as const).map((filter) => (
-                  <button key={filter} type="button" onClick={() => setNavigatorFilter(filter)} aria-pressed={navigatorFilter === filter} className={"rounded-md border px-2.5 py-1 text-[10px] font-semibold transition-colors " + (navigatorFilter === filter ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50")}>
-                    {filter === "all" ? "All" : filter === "answered" ? "Answered" : "Unanswered"}
+              <div className="mb-2 flex items-center gap-1" role="group" aria-label="Filter questions">
+                {([
+                  { key: "all", label: "All", count: questions.length },
+                  { key: "answered", label: "Done", count: answeredCount },
+                  { key: "unanswered", label: "Left", count: unansweredCount },
+                ] as const).map((filter) => (
+                  <button key={filter.key} type="button" onClick={() => setNavigatorFilter(filter.key)} aria-pressed={navigatorFilter === filter.key} className={"rounded-md px-2 py-1 text-[9px] font-semibold transition-colors " + (navigatorFilter === filter.key ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
+                    {filter.label} <span className={navigatorFilter === filter.key ? "ml-0.5 text-white/75" : "ml-0.5 text-slate-400"}>{filter.count}</span>
                   </button>
                 ))}
+                <span className="ml-auto flex items-center gap-1.5 text-[9px] text-slate-400">
+                  <i className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Done
+                  <i className="ml-1 h-1.5 w-1.5 rounded-full bg-red-500" /> Error
+                </span>
               </div>
               <div className="mb-2 h-1 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Exam completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercent}>
-                <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-300" style={{ width: completionPercent + "%" }} />
+                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-[width] duration-300" style={{ width: completionPercent + "%" }} />
               </div>
-              <div className="grid grid-cols-8 gap-1 sm:grid-cols-10 md:grid-cols-12">
+              <div className="grid grid-cols-10 gap-1 sm:grid-cols-12 md:grid-cols-14">
                 {visibleNavigatorQuestions.map(({ question, index }) => {
                   const id = questionIdOf(question);
                   const isAnswered = Boolean(selected[id]);
                   const hasSaveError = saveState[id] === "error";
                   const isCurrent = activeQuestionIndex === index;
                   return (
-                    <button key={id || index} type="button" aria-current={isCurrent ? "location" : undefined} aria-label={"Go to question " + (index + 1) + (isAnswered ? ", answered" : ", unanswered") + (hasSaveError ? ", save failed" : "")} onClick={() => goToQuestion(index)} className={"relative grid h-7 min-w-0 place-items-center rounded-md border text-[10px] font-bold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 " + (hasSaveError ? "border-red-400 bg-red-50 text-red-700" : isCurrent ? "border-indigo-700 bg-indigo-700 text-white shadow-sm ring-1 ring-indigo-200" : isAnswered ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100" : "border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:bg-slate-50")}>
+                    <button key={id || index} type="button" aria-current={isCurrent ? "location" : undefined} aria-label={"Go to question " + (index + 1) + (isAnswered ? ", answered" : ", unanswered") + (hasSaveError ? ", save failed" : "")} onClick={() => goToQuestion(index)} className={"relative grid h-6 min-w-0 place-items-center rounded-md border text-[9px] font-bold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 " + (hasSaveError ? "border-red-300 bg-red-50 text-red-700" : isCurrent ? "border-indigo-700 bg-indigo-700 text-white shadow-sm ring-2 ring-indigo-100" : isAnswered ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-400" : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-400 hover:bg-white")}>
                       {index + 1}
                       {saveState[id] === "saving" && <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 ring-1 ring-white" />}
                     </button>
                   );
                 })}
-                {visibleNavigatorQuestions.length === 0 && <p className="col-span-full py-3 text-center text-[10px] text-slate-500">No questions in this filter.</p>}
-              </div>
-              <div className="mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[9px] text-slate-500">
-                <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-emerald-500" /> Answered</span>
-                <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm border border-slate-300 bg-white" /> Unanswered</span>
-                <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-indigo-600" /> Current</span>
-                <span className="inline-flex items-center gap-1"><i className="h-2 w-2 rounded-sm bg-red-500" /> Save error</span>
+                {visibleNavigatorQuestions.length === 0 && <p className="col-span-full py-2 text-center text-[10px] text-slate-500">No questions in this filter.</p>}
               </div>
             </section>
           </div>
