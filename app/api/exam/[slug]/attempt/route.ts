@@ -77,7 +77,7 @@ export async function POST(_request: Request, { params }: Context) {
 
     let priorQuery = admin
       .from("exam_attempts")
-      .select("id,status,attempt_token_hash,created_at,last_activity_at,expires_at,correct_marks_snapshot,negative_marks_snapshot")
+      .select("id,user_id,status,attempt_token_hash,created_at,last_activity_at,expires_at,correct_marks_snapshot,negative_marks_snapshot")
       .eq("exam_id", examRow.id);
     priorQuery = participant.userId
       ? priorQuery.eq("user_id", participant.userId)
@@ -100,6 +100,9 @@ export async function POST(_request: Request, { params }: Context) {
           saveAttemptCookies(participant.store, prior.id, savedToken);
           return NextResponse.json({ state: "completed", redirectTo: `/result/${encodeURIComponent(slug)}` }, { headers: { "Cache-Control": "no-store" } });
         }
+        if (participant.userId && prior.user_id === participant.userId) {
+          return NextResponse.json({ state: "completed", redirectTo: `/result/${encodeURIComponent(slug)}` }, { headers: { "Cache-Control": "no-store" } });
+        }
         return NextResponse.json({ state: "completed", error: "This exam has already been submitted. Open the result from the browser used to complete it, where its secure token is stored." }, { status: 409, headers: { "Cache-Control": "no-store" } });
       }
       if (prior.status === "in_progress" && prior.expires_at && Date.now() >= new Date(prior.expires_at).getTime()) {
@@ -108,6 +111,23 @@ export async function POST(_request: Request, { params }: Context) {
       if (prior.status === "in_progress" && savedToken && sha256(savedToken) === prior.attempt_token_hash) {
         saveAttemptCookies(participant.store, prior.id, savedToken);
         return responseForAttempt(participant.session, prior.id, savedToken, true, exam, prior);
+      }
+      if (prior.status === "in_progress" && participant.userId && prior.user_id === participant.userId) {
+        // Authenticated ownership is independently verified by get_attempt_questions.
+        // Rotate the browser token so subsequent answer/save/submit requests can use
+        // the existing token-based endpoints on this hostname.
+        const recoveryToken = newAttemptToken();
+        const recovered = await admin.from("exam_attempts")
+          .update({ attempt_token_hash: sha256(recoveryToken) })
+          .eq("id", prior.id)
+          .eq("user_id", participant.userId)
+          .eq("status", "in_progress")
+          .select("id")
+          .maybeSingle();
+        if (recovered.error) throw recovered.error;
+        if (!recovered.data) return jsonError("This attempt changed while it was being restored. Please reload the exam.", 409);
+        saveAttemptCookies(participant.store, prior.id, recoveryToken);
+        return responseForAttempt(participant.session, prior.id, recoveryToken, true, exam, prior);
       }
       if (prior.status === "in_progress") {
         return jsonError("An unfinished attempt already exists, but its secure browser token is unavailable. For safety, a second attempt was not created.", 409);
