@@ -28,7 +28,7 @@ export default function ExamAttemptPage() {
   const [submitting, setSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const infoCardRef = useRef<HTMLElement | null>(null);
+  const infoCardRef = useRef<HTMLDivElement | null>(null);
   const infoToggleRef = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
