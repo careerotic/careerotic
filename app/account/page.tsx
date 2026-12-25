@@ -80,20 +80,22 @@ export default function AccountPage() {
         emailVerified: Boolean(user.email_confirmed_at),
       });
 
-      const [attemptsResult, bookmarksResult] = await Promise.all([
+      const [recentResult, totalResult, completedResult, inProgressResult, bookmarksResult] = await Promise.all([
         supabase.from("exam_attempts").select("id,status,started_at,submitted_at,exams(title,slug)").eq("user_id", user.id).order("created_at", { ascending: false }).limit(5),
+        supabase.from("exam_attempts").select("id", { count: "exact", head: true }).eq("user_id", user.id),
+        supabase.from("exam_attempts").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "submitted"),
+        supabase.from("exam_attempts").select("id", { count: "exact", head: true }).eq("user_id", user.id).eq("status", "in_progress"),
         supabase.from("question_bookmarks").select("id", { count: "exact", head: true }).eq("user_id", user.id),
       ]);
-      const failed = [attemptsResult.error, bookmarksResult.error].filter(Boolean);
+      const failed = [recentResult.error, totalResult.error, completedResult.error, inProgressResult.error, bookmarksResult.error].filter(Boolean);
       if (failed.length) {
         setActivityError("Some learning activity could not be loaded. Your profile remains available.");
       } else {
-        const attempts = attemptsResult.data ?? [];
-        setRecentAttempts(attempts as Attempt[]);
+        setRecentAttempts((recentResult.data ?? []) as Attempt[]);
         setActivity({
-          attempts: attempts.length,
-          completed: attempts.filter(item => item.status === "submitted").length,
-          inProgress: attempts.filter(item => item.status === "in_progress").length,
+          attempts: totalResult.count ?? 0,
+          completed: completedResult.count ?? 0,
+          inProgress: inProgressResult.count ?? 0,
           bookmarks: bookmarksResult.count ?? 0,
         });
       }
