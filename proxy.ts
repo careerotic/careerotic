@@ -14,7 +14,8 @@ export async function proxy(request: NextRequest) {
   // Public pages do not need a session lookup here. Avoid an auth round-trip
   // on every public navigation; protected and auth-redirect routes still
   // verify claims before deciding whether to allow or redirect the request.
-  if (!admin && !protectedPath && !authRedirectPath) return response;
+  const examOrResultPath = path.startsWith("/api/exam/") || path.startsWith("/result/");
+  if (!admin && !protectedPath && !authRedirectPath && !examOrResultPath) return response;
 
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;

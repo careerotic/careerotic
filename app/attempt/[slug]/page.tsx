@@ -27,6 +27,11 @@ export default function ExamAttemptPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const [activeQuestionIndex, setActiveQuestionIndex] = useState(0);
+  const [navigatorFilter, setNavigatorFilter] = useState<"all" | "unanswered" | "answered">("all");
+  const infoCardRef = useRef<HTMLDivElement | null>(null);
+  const infoToggleRef = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const requestVersions = useRef<Record<string, number>>({});
@@ -115,6 +120,22 @@ export default function ExamAttemptPage() {
   const pendingCount = Object.values(saveState).filter((state) => state === "saving").length;
   const failedCount = Object.values(saveState).filter((state) => state === "error").length;
   const unansweredCount = questions.length - answeredCount;
+  const completionPercent = questions.length ? Math.round((answeredCount / questions.length) * 100) : 0;
+  const visibleNavigatorQuestions = questions.map((question, index) => ({ question, index })).filter(({ question }) => {
+    const isAnswered = Boolean(selected[questionIdOf(question)]);
+    return navigatorFilter === "all" || (navigatorFilter === "answered" ? isAnswered : !isAnswered);
+  });
+  const goToQuestion = (index: number) => {
+    const question = questions[index];
+    if (!question) return;
+    document.getElementById("question-" + questionIdOf(question))?.scrollIntoView({ behavior: "smooth", block: "start" });
+    setActiveQuestionIndex(index);
+  };
+  const goToNextUnanswered = () => {
+    if (!questions.length) return;
+    const nextIndex = Array.from({ length: questions.length }, (_, offset) => (activeQuestionIndex + 1 + offset) % questions.length).find((index) => !selected[questionIdOf(questions[index])]);
+    if (nextIndex !== undefined) goToQuestion(nextIndex);
+  };
 
   const submit = useCallback(async () => {
     if (submitting || !attemptId || expired || remaining === 0) return;
@@ -150,6 +171,38 @@ export default function ExamAttemptPage() {
       setSubmitting(false);
     }
   }, [attemptId, expired, failedCount, params.slug, pendingCount, questions, remaining, router, selected, submitting, unansweredCount]);
+
+  useEffect(() => {
+    if (!isInfoOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (infoCardRef.current?.contains(target) || infoToggleRef.current?.contains(target)) return;
+      setIsInfoOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsInfoOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isInfoOpen]);
+
+  useEffect(() => {
+    if (!questions.length || typeof IntersectionObserver === "undefined") return;
+    const nodes = questions.map((question) => document.getElementById("question-" + questionIdOf(question))).filter((node): node is HTMLElement => Boolean(node));
+    if (!nodes.length) return;
+    const observer = new IntersectionObserver((entries) => {
+      const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => Math.abs(a.boundingClientRect.top) - Math.abs(b.boundingClientRect.top));
+      if (!visible.length) return;
+      const index = nodes.indexOf(visible[0].target as HTMLElement);
+      if (index >= 0) setActiveQuestionIndex(index);
+    }, { rootMargin: "-12% 0px -68% 0px", threshold: 0 });
+    nodes.forEach((node) => observer.observe(node));
+    return () => observer.disconnect();
+  }, [questions]);
 
   useEffect(() => {
     if (!deadline) return;
@@ -190,54 +243,115 @@ export default function ExamAttemptPage() {
   if (!questions.length) return <main className="mx-auto max-w-3xl px-3 py-6 sm:px-5"><p>No questions were returned for this attempt.</p><Link className="mt-3 inline-block underline" href={"/exam/" + encodeURIComponent(params.slug)}>Return to exam details</Link></main>;
 
   const clock = remaining === null ? "—:—" : String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
+  const isLowTime = remaining !== null && remaining <= 300;
+  const saveStatusLabel = failedCount > 0
+    ? failedCount + " answer" + (failedCount === 1 ? "" : "s") + " not saved"
+    : pendingCount > 0
+      ? pendingCount + " answer" + (pendingCount === 1 ? "" : "s") + " saving"
+      : answeredCount > 0 ? "All changes saved" : "No unsaved changes";
   return (
     <main className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-2 pb-4 pt-2 sm:px-4 sm:pb-5 sm:pt-4">
-      <header className="sticky top-14 z-30 mb-3 min-w-0 border-b border-slate-200 bg-white/95 px-1 py-2 shadow-sm backdrop-blur sm:px-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">{expired ? "Exam time ended" : "Exam in progress"}</p>
-            <h1 className="break-words text-sm font-bold leading-5 text-slate-950 sm:text-base sm:leading-6">{exam.title || "Exam attempt"} <span className="font-normal text-slate-500">· {questions.length} questions</span></h1>
-            {exam.description && <p className="mt-1 max-w-3xl break-words text-xs leading-5 text-slate-600">{exam.description}</p>}
-            <p className="mt-1 text-xs text-slate-600">
-              Correct: {exam.correctMarks ?? "—"} marks · Negative: {exam.negativeMarks ?? "—"} marks
-            </p>
-          </div>
-          <div className={"rounded-md px-3 py-1.5 font-mono text-base font-bold tabular-nums " + (remaining !== null && remaining < 60 ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-900")} aria-label={"Time remaining " + clock}>⏱ {clock}</div>
-        </div>
-        <div className="mt-2 flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount}>
-            <div className="h-full rounded-full bg-indigo-600 transition-[width]" style={{ width: ((answeredCount / questions.length) * 100) + "%" }} />
-          </div>
-          <p className="shrink-0 text-xs font-medium tabular-nums text-slate-600">{answeredCount}/{questions.length} answered</p>
-        </div>
-      </header>
+      {isInfoOpen && (
+        <div id="exam-information-card" ref={infoCardRef} className="fixed inset-x-2 bottom-20 z-40 mx-auto max-h-[78vh] max-w-xl overflow-y-auto rounded-2xl border border-slate-200/80 bg-white shadow-[0_20px_70px_-18px_rgba(15,23,42,0.38)] ring-1 ring-black/5 backdrop-blur sm:inset-x-auto sm:right-5 sm:top-16 sm:bottom-auto sm:w-[min(38rem,calc(100vw-2.5rem))]">
+          <div className="bg-gradient-to-r from-indigo-700 via-indigo-600 to-violet-600 px-3.5 py-3 text-white sm:px-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className={"h-2 w-2 shrink-0 rounded-full " + (expired ? "bg-red-300" : "animate-pulse bg-emerald-300")} />
+                  <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-100">{expired ? "Exam ended" : "Exam in progress"}</span>
+                </div>
+                <h1 className="mt-1 truncate text-sm font-bold sm:text-base">{exam.title || "Exam controls"}</h1>
+                <p className="mt-0.5 text-[10px] text-indigo-100">{exam.correctMarks ?? "—"} marks correct <span className="px-1 opacity-60">·</span> {exam.negativeMarks ?? "—"} negative</p>
+              </div>
 
-      <nav aria-label="Question navigation" className="mb-3 min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-xs font-semibold text-slate-800">Jump to question</h2>
-          <p className="text-[11px] text-slate-500">Filled = answered · Outline = unanswered</p>
+            </div>
+          </div>
+
+          <div className="space-y-3 p-3 sm:p-4">
+            <section aria-label="Exam progress and timer" className="grid grid-cols-5 divide-x divide-slate-200 rounded-xl border border-slate-200 bg-slate-50 py-2">
+              <div className="px-1 text-center">
+                <p className="text-[9px] font-medium text-slate-500">Total</p>
+                <p className="mt-0.5 text-sm font-extrabold tabular-nums text-slate-900">{questions.length}</p>
+              </div>
+              <div className="px-1 text-center">
+                <p className="text-[9px] font-medium text-slate-500">Answered</p>
+                <p className="mt-0.5 text-sm font-extrabold tabular-nums text-emerald-700">{answeredCount}</p>
+              </div>
+              <div className="px-1 text-center">
+                <p className="text-[9px] font-medium text-slate-500">Left</p>
+                <p className="mt-0.5 text-sm font-extrabold tabular-nums text-amber-700">{unansweredCount}</p>
+              </div>
+              <div className="px-1 text-center">
+                <p className="text-[9px] font-medium text-slate-500">Save</p>
+                <p className={"mt-0.5 truncate text-[10px] font-bold " + (failedCount > 0 ? "text-red-700" : pendingCount > 0 ? "text-amber-700" : "text-emerald-700")}>{failedCount > 0 ? failedCount + " failed" : pendingCount > 0 ? "Saving…" : "Saved"}</p>
+              </div>
+              <div className="px-1 text-center">
+                <p className="text-[9px] font-medium text-slate-500">Time left</p>
+                <p className={"mt-0.5 font-mono text-xs font-extrabold tabular-nums " + (expired ? "text-red-700" : isLowTime ? "text-amber-700" : "text-indigo-700")}>{clock}</p>
+              </div>
+            </section>
+
+            <section aria-label="Question navigator" className="rounded-xl border border-slate-200 bg-white p-2.5 sm:p-3">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="text-[11px] font-extrabold text-slate-900">Questions</h2>
+                  <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[9px] font-bold tabular-nums text-indigo-700">{activeQuestionIndex + 1} / {questions.length}</span>
+                  <span className="text-[9px] text-slate-400">{completionPercent}% done</span>
+                </div>
+                <button type="button" onClick={goToNextUnanswered} disabled={unansweredCount === 0} className="inline-flex shrink-0 items-center gap-1 rounded-md border border-indigo-100 bg-indigo-50 px-2 py-1 text-[9px] font-bold text-indigo-700 transition-colors hover:bg-indigo-100 disabled:border-slate-100 disabled:bg-slate-50 disabled:text-slate-400" aria-label="Go to next unanswered question">
+                  Next <span aria-hidden="true">→</span>
+                </button>
+              </div>
+              <div className="mb-2 flex items-center gap-1" role="group" aria-label="Filter questions">
+                {([
+                  { key: "all", label: "All", count: questions.length },
+                  { key: "answered", label: "Done", count: answeredCount },
+                  { key: "unanswered", label: "Left", count: unansweredCount },
+                ] as const).map((filter) => (
+                  <button key={filter.key} type="button" onClick={() => setNavigatorFilter(filter.key)} aria-pressed={navigatorFilter === filter.key} className={"rounded-md px-2 py-1 text-[9px] font-semibold transition-colors " + (navigatorFilter === filter.key ? "bg-slate-900 text-white shadow-sm" : "bg-slate-100 text-slate-600 hover:bg-slate-200")}>
+                    {filter.label} <span className={navigatorFilter === filter.key ? "ml-0.5 text-white/75" : "ml-0.5 text-slate-400"}>{filter.count}</span>
+                  </button>
+                ))}
+                <span className="ml-auto flex items-center gap-1.5 text-[9px] text-slate-400">
+                  <i className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Done
+                  <i className="ml-1 h-1.5 w-1.5 rounded-full bg-red-500" /> Error
+                </span>
+              </div>
+              <div className="mb-2 h-1 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label="Exam completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={completionPercent}>
+                <div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-emerald-600 transition-[width] duration-300" style={{ width: completionPercent + "%" }} />
+              </div>
+              <div className="grid grid-cols-10 gap-1 sm:grid-cols-12 md:grid-cols-14">
+                {visibleNavigatorQuestions.map(({ question, index }) => {
+                  const id = questionIdOf(question);
+                  const isAnswered = Boolean(selected[id]);
+                  const hasSaveError = saveState[id] === "error";
+                  const isCurrent = activeQuestionIndex === index;
+                  return (
+                    <button key={id || index} type="button" aria-current={isCurrent ? "location" : undefined} aria-label={"Go to question " + (index + 1) + (isAnswered ? ", answered" : ", unanswered") + (hasSaveError ? ", save failed" : "")} onClick={() => goToQuestion(index)} className={"relative grid h-6 min-w-0 place-items-center rounded-md border text-[9px] font-bold tabular-nums transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 " + (hasSaveError ? "border-red-300 bg-red-50 text-red-700" : isCurrent ? "border-indigo-700 bg-indigo-700 text-white shadow-sm ring-2 ring-indigo-100" : isAnswered ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-400" : "border-slate-200 bg-slate-50 text-slate-500 hover:border-slate-400 hover:bg-white")}>
+                      {index + 1}
+                      {saveState[id] === "saving" && <span className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 animate-pulse rounded-full bg-amber-500 ring-1 ring-white" />}
+                    </button>
+                  );
+                })}
+                {visibleNavigatorQuestions.length === 0 && <p className="col-span-full py-2 text-center text-[10px] text-slate-500">No questions in this filter.</p>}
+              </div>
+            </section>
+          </div>
         </div>
-        <div className="grid min-w-0 grid-cols-8 gap-1 sm:grid-cols-10 sm:gap-1.5 lg:grid-cols-12 xl:grid-cols-14">
-          {questions.map((question, index) => {
-            const id = questionIdOf(question);
-            const isAnswered = Boolean(selected[id]);
-            const hasSaveError = saveState[id] === "error";
-            return (
-              <button
-                key={id || index}
-                type="button"
-                aria-label={"Go to question " + (index + 1) + (isAnswered ? ", answered" : ", unanswered")}
-                onClick={() => document.getElementById("question-" + id)?.scrollIntoView({ behavior: "smooth", block: "start" })}
-                className={"relative grid min-h-9 place-items-center rounded-md border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 " +
-                  (hasSaveError ? "border-red-400 bg-red-50 text-red-800" : isAnswered ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100")}
-              >
-                {index + 1}
-                {saveState[id] === "saving" && <span className="absolute -right-0.5 -top-0.5 h-2 w-2 animate-pulse rounded-full bg-amber-400" />}
-              </button>
-            );
-          })}
-        </div>
-      </nav>
+      )}
+      <button
+        ref={infoToggleRef}
+        type="button"
+        onClick={() => setIsInfoOpen((open) => !open)}
+        aria-label={isInfoOpen ? "Close exam controls" : "Open exam controls"}
+        aria-expanded={isInfoOpen}
+        aria-controls="exam-information-card"
+        className={"fixed bottom-4 right-4 z-50 grid h-14 w-14 min-w-0 place-items-center rounded-full border border-white/25 p-0 shadow-[0_8px_30px_-8px_rgba(30,41,59,0.55)] transition-all duration-200 hover:-translate-y-0.5 hover:shadow-xl focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300 sm:bottom-5 sm:right-5 " + (isInfoOpen ? "bg-slate-900 text-white" : expired ? "bg-gradient-to-br from-red-600 to-rose-700 text-white" : isLowTime ? "bg-gradient-to-br from-amber-400 to-orange-500 text-slate-950" : "bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-800 text-white")}
+      >
+        {isInfoOpen
+          ? <span className="text-2xl font-light leading-none" aria-hidden="true">×</span>
+          : <span className="font-mono text-[11px] font-extrabold tabular-nums tracking-tight" aria-live="off">{clock}</span>}
+      </button>
 
       {expired && <section role="status" className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950"><h2 className="font-semibold">This attempt has reached its deadline</h2><p className="mt-1">The frozen database does not allow an expired attempt to be submitted as a result. Your saved answers remain subject to the existing expiry and cleanup rules.</p><Link href={"/exam/" + encodeURIComponent(params.slug)} className="mt-2 inline-block font-semibold underline">Return to exam details</Link></section>}
       {error && <p role="alert" className="mb-3 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">{error}</p>}
