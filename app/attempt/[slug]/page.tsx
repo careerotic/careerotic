@@ -192,24 +192,39 @@ export default function ExamAttemptPage() {
   const clock = remaining === null ? "—:—" : String(Math.floor(remaining / 60)).padStart(2, "0") + ":" + String(remaining % 60).padStart(2, "0");
   return (
     <main className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-2 pb-4 pt-2 sm:px-4 sm:pb-5 sm:pt-4">
-      <header className="sticky top-14 z-30 mb-3 min-w-0 border-b border-slate-200 bg-white/95 px-1 py-2 shadow-sm backdrop-blur sm:px-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-indigo-700">{expired ? "Exam time ended" : "Exam in progress"}</p>
-            <h1 className="break-words text-sm font-bold leading-5 text-slate-950 sm:text-base sm:leading-6">{exam.title || "Exam attempt"} <span className="font-normal text-slate-500">· {questions.length} questions</span></h1>
-            {exam.description && <p className="mt-1 max-w-3xl break-words text-xs leading-5 text-slate-600">{exam.description}</p>}
-            <p className="mt-1 text-xs text-slate-600">
-              Correct: {exam.correctMarks ?? "—"} marks · Negative: {exam.negativeMarks ?? "—"} marks
-            </p>
+      <header className="sticky top-14 z-30 mb-4 min-w-0">
+        <section aria-label="Current exam information" className="overflow-hidden rounded-2xl border border-indigo-100 bg-gradient-to-br from-white via-indigo-50/70 to-sky-50 shadow-lg shadow-indigo-950/5">
+          <div className="flex flex-wrap items-start justify-between gap-4 p-3 sm:p-5">
+            <div className="min-w-0 flex-1">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className={"inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider " + (expired ? "bg-red-100 text-red-700" : "bg-emerald-100 text-emerald-700")}>
+                  <span className={"h-1.5 w-1.5 rounded-full " + (expired ? "bg-red-500" : "animate-pulse bg-emerald-500")} />
+                  {expired ? "Exam time ended" : "Exam in progress"}
+                </span>
+                <span className="rounded-full bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200">{questions.length} questions</span>
+              </div>
+              <h1 className="break-words text-base font-extrabold leading-6 tracking-tight text-slate-950 sm:text-xl">{exam.title || "Exam attempt"}</h1>
+              {exam.description && <p className="mt-1.5 max-w-3xl break-words text-xs leading-5 text-slate-600 sm:text-sm">{exam.description}</p>}
+              <p className="mt-2 text-[11px] font-medium text-slate-500">
+                Correct: {exam.correctMarks ?? "—"} marks <span className="px-1 text-slate-300">·</span> Negative: {exam.negativeMarks ?? "—"} marks
+              </p>
+            </div>
+            <div className={"min-w-[124px] rounded-xl border px-3 py-2.5 text-center shadow-sm sm:min-w-[150px] sm:px-4 sm:py-3 " + (remaining !== null && remaining < 60 ? "border-red-200 bg-red-50 text-red-700" : "border-indigo-100 bg-white text-indigo-950")}>
+              <p className="text-[10px] font-bold uppercase tracking-widest opacity-70">Time remaining</p>
+              <p className="mt-1 font-mono text-2xl font-black tabular-nums tracking-tight sm:text-3xl" aria-label={"Time remaining " + clock}>⏱ {clock}</p>
+              <p className="mt-0.5 text-[10px] font-medium opacity-60">{expired ? "Time is over" : "Manage your time"}</p>
+            </div>
           </div>
-          <div className={"rounded-md px-3 py-1.5 font-mono text-base font-bold tabular-nums " + (remaining !== null && remaining < 60 ? "bg-red-50 text-red-700" : "bg-slate-100 text-slate-900")} aria-label={"Time remaining " + clock}>⏱ {clock}</div>
-        </div>
-        <div className="mt-2 flex min-w-0 items-center gap-2 sm:gap-3">
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount}>
-            <div className="h-full rounded-full bg-indigo-600 transition-[width]" style={{ width: ((answeredCount / questions.length) * 100) + "%" }} />
+          <div className="border-t border-indigo-100/80 bg-white/70 px-3 py-2.5 sm:px-5">
+            <div className="mb-1.5 flex items-center justify-between gap-3">
+              <span className="text-[11px] font-semibold text-slate-600">Your progress</span>
+              <span className="shrink-0 text-xs font-bold tabular-nums text-indigo-700">{answeredCount}/{questions.length} answered</span>
+            </div>
+            <div className="h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar" aria-label="Questions answered" aria-valuemin={0} aria-valuemax={questions.length} aria-valuenow={answeredCount}>
+              <div className="h-full rounded-full bg-gradient-to-r from-indigo-600 to-sky-500 transition-[width]" style={{ width: ((answeredCount / questions.length) * 100) + "%" }} />
+            </div>
           </div>
-          <p className="shrink-0 text-xs font-medium tabular-nums text-slate-600">{answeredCount}/{questions.length} answered</p>
-        </div>
+        </section>
       </header>
 
       <nav aria-label="Question navigation" className="mb-3 min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3">
