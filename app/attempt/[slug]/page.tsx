@@ -27,6 +27,9 @@ export default function ExamAttemptPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [expired, setExpired] = useState(false);
+  const [isInfoOpen, setIsInfoOpen] = useState(false);
+  const infoCardRef = useRef<HTMLElement | null>(null);
+  const infoToggleRef = useRef<HTMLButtonElement | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const requestVersions = useRef<Record<string, number>>({});
@@ -152,6 +155,24 @@ export default function ExamAttemptPage() {
   }, [attemptId, expired, failedCount, params.slug, pendingCount, questions, remaining, router, selected, submitting, unansweredCount]);
 
   useEffect(() => {
+    if (!isInfoOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (infoCardRef.current?.contains(target) || infoToggleRef.current?.contains(target)) return;
+      setIsInfoOpen(false);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsInfoOpen(false);
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isInfoOpen]);
+
+  useEffect(() => {
     if (!deadline) return;
     const tick = () => {
       const next = Math.max(0, Math.floor((deadline - (Date.now() + serverOffset)) / 1000));
@@ -202,7 +223,10 @@ export default function ExamAttemptPage() {
       : answeredCount > 0 ? "All changes saved" : "No unsaved changes";
   return (
     <main className="mx-auto w-full min-w-0 max-w-5xl overflow-x-clip px-2 pb-4 pt-2 sm:px-4 sm:pb-5 sm:pt-4">
-      <header className="sticky top-14 z-30 mb-3 min-w-0 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-md shadow-slate-900/5 backdrop-blur sm:p-4">
+      {isInfoOpen && (
+        <div id="exam-information-card" ref={infoCardRef} className="fixed inset-x-3 bottom-24 z-40 mx-auto max-h-[72vh] max-w-2xl overflow-y-auto rounded-2xl shadow-2xl sm:inset-x-auto sm:right-5 sm:top-20 sm:bottom-auto sm:w-[min(42rem,calc(100vw-2.5rem))]">
+      <header className="relative min-w-0 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-xl backdrop-blur sm:p-4">
+        <button type="button" onClick={() => setIsInfoOpen(false)} aria-label="Close exam information" className="absolute right-2 top-2 grid h-8 w-8 place-items-center rounded-full border border-slate-200 bg-white text-lg leading-none text-slate-600 shadow-sm hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">×</button>
         <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0 flex-1">
             <div className="mb-1.5 flex flex-wrap items-center gap-2">
@@ -272,6 +296,22 @@ export default function ExamAttemptPage() {
           )}
         </div>
       </header>
+        </div>
+      )}
+      <button
+        ref={infoToggleRef}
+        type="button"
+        onClick={() => setIsInfoOpen((open) => !open)}
+        aria-label={isInfoOpen ? "Close exam information" : "Open exam information"}
+        aria-expanded={isInfoOpen}
+        aria-controls="exam-information-card"
+        className={"fixed bottom-5 right-4 z-50 grid h-16 w-16 place-items-center rounded-full border-2 shadow-xl transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-indigo-300 sm:bottom-6 sm:right-6 " + (expired ? "border-red-300 bg-red-600 text-white" : isLowTime ? "border-amber-300 bg-amber-500 text-slate-950" : "border-indigo-200 bg-indigo-700 text-white")}
+      >
+        <span className="flex flex-col items-center justify-center leading-none">
+          {isInfoOpen ? <span className="text-2xl font-light" aria-hidden="true">×</span> : <span className="font-mono text-sm font-bold tabular-nums">{clock}</span>}
+          <span className="mt-1 text-[9px] font-semibold uppercase tracking-wide">{isInfoOpen ? "Close" : "Time left"}</span>
+        </span>
+      </button>
 
       <nav aria-label="Question navigation" className="mb-3 min-w-0 rounded-lg border border-slate-200 bg-white p-2.5 sm:p-3">
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
